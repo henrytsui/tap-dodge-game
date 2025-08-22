@@ -1,5 +1,7 @@
 // Enhanced skin system for the player character
 import StorageUtil from './storage.js';
+import SpritesheetLoader from './SpritesheetLoader.js';
+import { getAllCharacterMappings, SPRITE_CONFIGURATIONS } from './FreeSpriteConfigs.js';
 
 class SkinManager {
     constructor() {
@@ -7,6 +9,10 @@ class SkinManager {
         this.skins = this.initializeDefaultSkins();
         this.currentSkin = 'circle';
         this.spritesheets = new Map();
+        this.spriteSkins = new Map(); // New: Store sprite-based skins
+        this.spriteAssets = new Map(); // New: Store loaded sprite assets
+        this.isInitialized = false;
+        this.spriteLoader = null;
         this.loadUnlockedSkins();
         this.initializeSpritesheetMappings();
     }
@@ -141,6 +147,228 @@ class SkinManager {
             frameHeight: 40,
             frameCount: 5
         });
+    }
+    
+    /**
+     * Initialize sprite-based character system
+     * @param {Object} options - Initialization options
+     * @returns {Promise<Object>} Initialization results
+     */
+    async initializeSpriteSystem(options = {}) {
+        if (this.isInitialized) {
+            return { success: true, message: 'Already initialized' };
+        }
+        
+        try {
+            // Initialize sprite loader
+            this.spriteLoader = new SpritesheetLoader({
+                onProgress: options.onProgress,
+                onAssetLoaded: (data) => this.onSpriteAssetLoaded(data),
+                onError: options.onError
+            });
+            
+            // Load high-priority sprite assets
+            const loadResults = await this.spriteLoader.preloadHighPriorityAssets();
+            
+            // Process loaded sprites and create skin definitions
+            await this.processSpriteAssets(loadResults);
+            
+            this.isInitialized = true;
+            
+            return {
+                success: true,
+                loadResults,
+                totalSpriteSkins: this.spriteSkins.size,
+                message: 'Sprite system initialized successfully'
+            };
+        } catch (error) {
+            console.error('Failed to initialize sprite system:', error);
+            return {
+                success: false,
+                error: error.message,
+                message: 'Sprite system initialization failed, using fallback'
+            };
+        }
+    }
+    
+    /**
+     * Process loaded sprite assets and create skin definitions
+     * @param {Object} loadResults - Results from sprite loading
+     */
+    async processSpriteAssets(loadResults) {
+        const allSuccessful = [...loadResults.success, ...loadResults.fallbacks];
+        
+        for (const result of allSuccessful) {
+            await this.processSingleAsset(result.config, result.data);
+        }
+        
+        // Sort sprite skins by unlock requirement
+        this.sortSpriteSkinsBy('unlockRequirement');
+    }
+    
+    /**
+     * Process a single sprite asset
+     * @param {string} configKey - Configuration key
+     * @param {Object} assetData - Asset data
+     */
+    async processSingleAsset(configKey, assetData) {
+        const config = this.spriteLoader.getLoadedSpritesheet(configKey)?.config;
+        if (!config) return;
+        
+        // Store asset data
+        this.spriteAssets.set(configKey, assetData);
+        
+        // Create skin definitions for each character mapping
+        config.characterMappings.forEach((mapping, index) => {
+            const spriteSkin = this.createSpriteSkinDefinition(
+                mapping,
+                configKey,
+                assetData,
+                index
+            );
+            
+            this.spriteSkins.set(mapping.skinId, spriteSkin);
+            
+            // Add to main skins array if not already present
+            if (!this.skins.find(skin => skin.id === mapping.skinId)) {
+                this.skins.push(spriteSkin);
+            }
+        });
+    }
+    
+    /**
+     * Create sprite skin definition from mapping
+     * @param {Object} mapping - Character mapping
+     * @param {string} configKey - Configuration key
+     * @param {Object} assetData - Asset data
+     * @param {number} frameIndex - Frame index
+     * @returns {Object} Sprite skin definition
+     */
+    createSpriteSkinDefinition(mapping, configKey, assetData, frameIndex) {
+        return {
+            id: mapping.skinId,
+            name: mapping.name,
+            unlocked: false, // Will be updated based on storage
+            spritesheet: configKey,
+            frame: mapping.frame,
+            animationFrames: [mapping.frame],
+            unlockRequirement: mapping.unlockRequirement,
+            source: 'sprite', // Mark as sprite-based
+            spriteData: {
+                configKey,
+                frameIndex,
+                assetData: assetData.frames[frameIndex],
+                atlasData: assetData.atlas
+            },
+            visual: {
+                primaryColor: this.getColorFromSprite(assetData.frames[frameIndex]),
+                secondaryColor: this.getDominantColors(assetData.frames[frameIndex])[1] || '#cccccc',
+                glowEffect: mapping.type === 'magical' || mapping.type === 'dark',
+                trailEffect: mapping.type === 'fast' || mapping.type === 'ethereal',
+                spriteEffects: true
+            },
+            animations: {
+                idle: { 
+                    scaleAmount: 0.03, 
+                    duration: 2000 + (frameIndex * 200),
+                    spriteAnimation: true
+                },
+                movement: { 
+                    scaleAmount: 0.15, 
+                    rotationAmount: 0.05,
+                    spriteAnimation: true
+                },
+                impact: { 
+                    flashColor: 0xffffff, 
+                    scaleAmount: 0.25,
+                    spriteAnimation: true
+                },
+                unlock: { 
+                    glowColor: 0xffffff, 
+                    particleCount: 20,
+                    spriteAnimation: true
+                }
+            },
+            description: mapping.description || `${mapping.name} character from ${configKey}`,
+            type: mapping.type || 'sprite',
+            metadata: {
+                sourceAsset: configKey,
+                originalFrame: mapping.frame,
+                createdAt: Date.now(),
+                version: '1.0'
+            }
+        };
+    }
+    
+    /**
+     * Handle sprite asset loaded event
+     * @param {Object} data - Asset data
+     */
+    onSpriteAssetLoaded(data) {
+        console.log(`Sprite asset loaded: ${data.config} (${data.characterCount} characters)`);
+        
+        // Trigger skin unlock check for newly loaded sprites
+        this.checkSpriteUnlocks();
+    }
+    
+    /**
+     * Check sprite unlocks based on current progress
+     */
+    checkSpriteUnlocks() {
+        // Get current high score
+        const currentScore = StorageUtil.getHighScore() || 0;
+        
+        // Update unlocks for sprite skins
+        let newUnlocks = 0;
+        this.spriteSkins.forEach((skin, skinId) => {
+            if (!skin.unlocked && this.canUnlockSkin(skinId, currentScore)) {
+                if (this.unlockSkin(skinId)) {
+                    newUnlocks++;
+                }
+            }
+        });
+        
+        if (newUnlocks > 0) {
+            console.log(`Unlocked ${newUnlocks} new sprite skins`);
+        }
+    }
+    
+    /**
+     * Get dominant colors from sprite frame
+     * @param {Object} frameData - Frame data
+     * @returns {Array} Array of dominant colors
+     */
+    getDominantColors(frameData) {
+        // Simplified color extraction - in practice, you'd analyze pixel data
+        return ['#ffffff', '#cccccc', '#999999'];
+    }
+    
+    /**
+     * Get primary color from sprite
+     * @param {Object} frameData - Frame data
+     * @returns {string} Primary color
+     */
+    getColorFromSprite(frameData) {
+        // Simplified implementation
+        return '#ffffff';
+    }
+    
+    /**
+     * Sort sprite skins by a property
+     * @param {string} property - Property to sort by
+     */
+    sortSpriteSkinsBy(property) {
+        if (property === 'unlockRequirement') {
+            // Convert Map to array, sort, and convert back
+            const sortedEntries = Array.from(this.spriteSkins.entries())
+                .sort((a, b) => {
+                    const aValue = a[1].unlockRequirement?.value || 0;
+                    const bValue = b[1].unlockRequirement?.value || 0;
+                    return aValue - bValue;
+                });
+            
+            this.spriteSkins = new Map(sortedEntries);
+        }
     }
     
     /**
@@ -290,7 +518,85 @@ class SkinManager {
      * @returns {Object|null} Skin definition or null if not found
      */
     getSkinById(skinId) {
+        // Check sprite skins first (higher priority)
+        const spriteSkin = this.spriteSkins.get(skinId);
+        if (spriteSkin) {
+            return spriteSkin;
+        }
+        
+        // Fallback to regular skins
         return this.skins.find(skin => skin.id === skinId) || null;
+    }
+    
+    /**
+     * Get all sprite-based skins
+     * @returns {Array} Array of sprite skin definitions
+     */
+    getSpriteSkins() {
+        return Array.from(this.spriteSkins.values());
+    }
+    
+    /**
+     * Get sprite skins by type
+     * @param {string} type - Skin type
+     * @returns {Array} Array of matching sprite skins
+     */
+    getSpriteSkinsBy(type) {
+        return this.getSpriteSkins().filter(skin => skin.type === type);
+    }
+    
+    /**
+     * Check if a skin is sprite-based
+     * @param {string} skinId - Skin ID
+     * @returns {boolean} True if sprite-based
+     */
+    isSpriteSkin(skinId) {
+        return this.spriteSkins.has(skinId);
+    }
+    
+    /**
+     * Get sprite frame data for a skin
+     * @param {string} skinId - Skin ID
+     * @returns {Object|null} Sprite frame data or null
+     */
+    getSpriteFrameData(skinId) {
+        const spriteSkin = this.spriteSkins.get(skinId);
+        return spriteSkin?.spriteData || null;
+    }
+    
+    /**
+     * Load additional sprite assets
+     * @param {Array} configKeys - Configuration keys to load
+     * @returns {Promise<Object>} Loading results
+     */
+    async loadAdditionalSprites(configKeys) {
+        if (!this.spriteLoader) {
+            throw new Error('Sprite system not initialized');
+        }
+        
+        const configs = configKeys.map(key => {
+            // Get config from available configurations
+            const allConfigs = [...SPRITE_CONFIGURATIONS.primary, ...SPRITE_CONFIGURATIONS.secondary];
+            return allConfigs.find(config => config.key === key);
+        }).filter(Boolean);
+        
+        const results = await Promise.allSettled(
+            configs.map(config => this.spriteLoader.loadSpriteAsset(config))
+        );
+        
+        const loadResults = { success: [], failed: [] };
+        
+        results.forEach((result, index) => {
+            const config = configs[index];
+            if (result.status === 'fulfilled') {
+                loadResults.success.push({ config: config.key, data: result.value });
+                this.processSingleAsset(config.key, result.value);
+            } else {
+                loadResults.failed.push({ config: config.key, error: result.reason.message });
+            }
+        });
+        
+        return loadResults;
     }
 
     /**
@@ -384,16 +690,85 @@ class SkinManager {
         const unlocked = this.getUnlockedSkins().length;
         const locked = this.getLockedSkins().length;
         
+        const spriteSkinsCount = this.spriteSkins.size;
+        const spriteUnlocked = this.getSpriteSkins().filter(skin => skin.unlocked).length;
+        
         return {
             total,
             unlocked,
             locked,
             unlockedPercentage: Math.round((unlocked / total) * 100),
-            currentSkin: this.currentSkin
+            currentSkin: this.currentSkin,
+            sprites: {
+                total: spriteSkinsCount,
+                unlocked: spriteUnlocked,
+                locked: spriteSkinsCount - spriteUnlocked,
+                unlockedPercentage: spriteSkinsCount > 0 ? 
+                    Math.round((spriteUnlocked / spriteSkinsCount) * 100) : 0
+            },
+            spriteSystemInitialized: this.isInitialized,
+            loadedAssets: this.spriteAssets.size
+        };
+    }
+    
+    /**
+     * Get sprite system status
+     * @returns {Object} Sprite system status
+     */
+    getSpriteSystemStatus() {
+        return {
+            initialized: this.isInitialized,
+            loader: this.spriteLoader ? 'Ready' : 'Not initialized',
+            loadedAssets: Array.from(this.spriteAssets.keys()),
+            spriteSkins: Array.from(this.spriteSkins.keys()),
+            statistics: this.spriteLoader?.getLoadingStatistics() || null
+        };
+    }
+    
+    /**
+     * Refresh sprite system (reload assets)
+     * @returns {Promise<Object>} Refresh results
+     */
+    async refreshSpriteSystem() {
+        if (!this.spriteLoader) {
+            return await this.initializeSpriteSystem();
+        }
+        
+        // Clear existing sprite data
+        this.spriteSkins.clear();
+        this.spriteAssets.clear();
+        
+        // Reload assets
+        const loadResults = await this.spriteLoader.loadAllSprites();
+        await this.processSpriteAssets(loadResults);
+        
+        return {
+            success: true,
+            loadResults,
+            message: 'Sprite system refreshed successfully'
         };
     }
 }
 
 // Create a singleton instance
 const skinManager = new SkinManager();
+
+// Auto-initialize sprite system when DOM is ready
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            skinManager.initializeSpriteSystem().catch(error => {
+                console.warn('Failed to auto-initialize sprite system:', error);
+            });
+        });
+    } else {
+        // DOM already loaded
+        setTimeout(() => {
+            skinManager.initializeSpriteSystem().catch(error => {
+                console.warn('Failed to auto-initialize sprite system:', error);
+            });
+        }, 100);
+    }
+}
+
 export default skinManager;

@@ -1,816 +1,747 @@
 /**
- * SpritesheetLoader - Enhanced spritesheet loading and generation system
- * 
- * Supports both external image files and procedural generation
- * with fallback mechanisms, validation, and WebGL compatibility
+ * Enhanced SpritesheetLoader with support for external sprite assets
+ * Handles downloading, processing, and integration of sprite-based characters
  */
-import AssetLoader from './AssetLoader.js';
-import ValidationController from './ValidationController.js';
-import WebGLTextureManager from './WebGLTextureManager.js';
+
+import SpriteAssetConfig from './SpriteAssetConfig.js';
+import SpriteFrameExtractor from './SpriteFrameExtractor.js';
+import SpriteAssetCache from './SpriteAssetCache.js';
+import { SPRITE_CONFIGURATIONS, LOADING_PRIORITY, PERFORMANCE_SETTINGS } from './FreeSpriteConfigs.js';
 
 class SpritesheetLoader {
-    constructor(scene) {
-        this.scene = scene;
+    constructor(options = {}) {
+        this.cache = new SpriteAssetCache({
+            maxCacheSize: options.maxCacheSize || 20,
+            cacheExpiry: PERFORMANCE_SETTINGS.cacheExpiry,
+            enablePersistent: options.enablePersistent !== false
+        });
+        
+        this.frameExtractor = new SpriteFrameExtractor();
         this.loadedSpritesheets = new Map();
-        this.configurations = new Map();
-        this.assetLoader = new AssetLoader(scene);
-        this.validator = new ValidationController();
-        this.webglTextureManager = new WebGLTextureManager(scene);
-        this.loadingStats = {
-            attempted: 0,
-            successful: 0,
+        this.processingQueue = [];
+        this.isProcessing = false;
+        
+        // Loading state
+        this.loadingState = {
+            total: 0,
+            loaded: 0,
             failed: 0,
-            fallbackUsed: 0
+            currentAsset: null
         };
+        
+        // Event callbacks
+        this.onProgress = options.onProgress || null;
+        this.onAssetLoaded = options.onAssetLoaded || null;
+        this.onError = options.onError || null;
+        
+        // Performance settings
+        this.maxConcurrentLoads = PERFORMANCE_SETTINGS.maxConcurrentLoads;
+        this.loadTimeout = PERFORMANCE_SETTINGS.loadTimeout;
+        this.retryAttempts = PERFORMANCE_SETTINGS.retryAttempts;
     }
 
     /**
-     * Register a spritesheet configuration
-     * @param {Object} config - Spritesheet configuration
-     * @param {string} config.key - Unique identifier for the spritesheet
-     * @param {string} config.source - 'file' or 'procedural'
-     * @param {string} config.path - Path to image file (if source is 'file')
-     * @param {number} config.frameWidth - Width of each frame
-     * @param {number} config.frameHeight - Height of each frame
-     * @param {number} config.frameCount - Total number of frames
-     * @param {number} config.framesPerRow - Frames per row in grid layout
-     * @param {number} config.spacing - Spacing between frames
-     * @param {number} config.margin - Margin around frames
-     * @param {string} config.fallback - Fallback method ('procedural' or another config key)
-     * @param {Function} config.proceduralGenerator - Custom procedural generation function
+     * Load all sprite configurations in priority order
+     * @param {Object} options - Loading options
+     * @returns {Promise<Object>} Loading results
      */
-    registerConfiguration(config) {
-        this.configurations.set(config.key, {
-            key: config.key,
-            source: config.source || 'procedural',
-            path: config.path || null,
-            frameWidth: config.frameWidth || 40,
-            frameHeight: config.frameHeight || 40,
-            frameCount: config.frameCount || 5,
-            framesPerRow: config.framesPerRow || config.frameCount,
-            spacing: config.spacing || 0,
-            margin: config.margin || 0,
-            fallback: config.fallback || 'procedural',
-            proceduralGenerator: config.proceduralGenerator || null
-        });
-    }
+    async loadAllSprites(options = {}) {
+        const {
+            loadPrimary = true,
+            loadSecondary = true,
+            enableFallback = true
+        } = options;
 
-    /**
-     * Load all registered spritesheets
-     * @returns {Promise<Array>} Array of loading results
-     */
-    async loadAll() {
-        const loadPromises = Array.from(this.configurations.values()).map(config => 
-            this.loadSpritesheet(config)
-        );
-        
-        const results = await Promise.allSettled(loadPromises);
-        
-        // Log results
-        results.forEach((result, index) => {
-            const config = Array.from(this.configurations.values())[index];
-            if (result.status === 'fulfilled') {
-                console.log(`✓ Spritesheet loaded: ${config.key}`);
-            } else {
-                console.warn(`✗ Failed to load spritesheet: ${config.key}`, result.reason);
-            }
-        });
-        
-        return results;
-    }
+        const results = {
+            success: [],
+            failed: [],
+            fallbacks: [],
+            totalLoaded: 0,
+            statistics: null
+        };
 
-    /**
-     * Load a specific spritesheet with enhanced validation
-     * @param {Object} config - Spritesheet configuration
-     * @returns {Promise<boolean>} Success status
-     */
-    async loadSpritesheet(config) {
-        this.loadingStats.attempted++;
-        const startTime = performance.now();
-        
         try {
-            let assetResult;
+            // Prepare loading queue
+            const loadingQueue = [];
             
-            if (config.source === 'file' && config.path) {
-                // Use AssetLoader for external files
-                assetResult = await this.assetLoader.loadSpriteAsset(config);
-                
-                if (assetResult.success) {
-                    // Validate the loaded asset
-                    const validationResult = await this.validator.validateAsset(
-                        assetResult.asset, 
-                        config
-                    );
-                    
-                    if (!validationResult.valid) {
-                        console.warn(`Asset validation failed for ${config.key}:`, validationResult.errors);
-                        throw new Error(`Validation failed: ${validationResult.errors.map(e => e.message).join(', ')}`);
-                    }
-                    
-                    console.log(`✓ Asset ${config.key} validated with score: ${validationResult.scorePercentage.toFixed(1)}%`);
-                    
-                    // Register with Phaser using the loaded asset
-                    this.registerWithPhaserFromAsset(config, assetResult.asset);
-                } else {
-                    throw new Error('AssetLoader failed to load external file');
-                }
-            } else {
-                // Use procedural generation
-                const canvas = await this.generateProcedural(config);
-                if (canvas) {
-                    this.registerWithPhaserWebGLSafe(config, canvas);
-                } else {
-                    throw new Error('Procedural generation failed');
-                }
+            if (loadPrimary) {
+                loadingQueue.push(...SPRITE_CONFIGURATIONS.primary);
             }
             
-            this.loadedSpritesheets.set(config.key, {
-                ...config,
-                loadTime: performance.now() - startTime,
-                validationPassed: true,
-                source: assetResult ? assetResult.source : 'procedural'
+            if (loadSecondary) {
+                loadingQueue.push(...SPRITE_CONFIGURATIONS.secondary);
+            }
+
+            // Sort by priority
+            loadingQueue.sort((a, b) => {
+                const aPriority = LOADING_PRIORITY.indexOf(a.key);
+                const bPriority = LOADING_PRIORITY.indexOf(b.key);
+                return aPriority - bPriority;
             });
+
+            this.loadingState.total = loadingQueue.length;
+            this.loadingState.loaded = 0;
+            this.loadingState.failed = 0;
+
+            // Load assets with concurrency control
+            const batches = this.createLoadingBatches(loadingQueue);
             
-            this.loadingStats.successful++;
-            return true;
-            
-        } catch (error) {
-            console.warn(`Loading failed for ${config.key}, trying fallback:`, error.message);
-            this.loadingStats.failed++;
-            
-            // Check if this is a WebGL-specific error
-            if (this.isWebGLError(error)) {
-                console.warn(`WebGL error detected for ${config.key}, using WebGL error recovery`);
-                return this.handleWebGLLoadingError(config, error);
+            for (const batch of batches) {
+                const batchResults = await Promise.allSettled(
+                    batch.map(config => this.loadSpriteAsset(config))
+                );
+
+                batchResults.forEach((result, index) => {
+                    const config = batch[index];
+                    
+                    if (result.status === 'fulfilled') {
+                        results.success.push({
+                            config: config.key,
+                            data: result.value
+                        });
+                        this.loadingState.loaded++;
+                    } else {
+                        results.failed.push({
+                            config: config.key,
+                            error: result.reason.message
+                        });
+                        this.loadingState.failed++;
+                        
+                        // Try fallback if enabled
+                        if (enableFallback) {
+                            try {
+                                const fallbackResult = await this.loadFallbackAsset(config);
+                                results.fallbacks.push({
+                                    config: config.key,
+                                    data: fallbackResult
+                                });
+                            } catch (fallbackError) {
+                                console.warn(`Fallback failed for ${config.key}:`, fallbackError);
+                            }
+                        }
+                    }
+                });
             }
-            
-            return this.loadFallback(config);
+
+            results.totalLoaded = results.success.length + results.fallbacks.length;
+            results.statistics = this.getLoadingStatistics();
+
+            return results;
+        } catch (error) {
+            console.error('Failed to load sprite assets:', error);
+            throw error;
         }
     }
 
     /**
-     * Load spritesheet from external file
-     * @param {Object} config - Configuration
-     * @returns {Promise<string>} Base64 data URL
+     * Load a specific sprite asset
+     * @param {SpriteAssetConfig} config - Sprite asset configuration
+     * @returns {Promise<Object>} Loaded asset data
      */
-    async loadFromFile(config) {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.crossOrigin = 'anonymous';
+    async loadSpriteAsset(config) {
+        try {
+            this.loadingState.currentAsset = config.key;
             
-            img.onload = () => {
-                try {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    
-                    // Validate dimensions
-                    const expectedWidth = config.frameWidth * config.framesPerRow + 
-                                        config.spacing * (config.framesPerRow - 1) + 
-                                        config.margin * 2;
-                    
-                    if (img.width < expectedWidth) {
-                        throw new Error(`Image width ${img.width} is less than expected ${expectedWidth}`);
-                    }
-                    
-                    resolve(canvas.toDataURL());
-                } catch (error) {
-                    reject(error);
-                }
-            };
-            
-            img.onerror = () => {
-                reject(new Error(`Failed to load image: ${config.path}`));
-            };
-            
-            // Try to load the image
-            img.src = config.path;
-        });
-    }
-
-    /**
-     * Generate spritesheet procedurally with WebGL safety
-     * @param {Object} config - Configuration
-     * @returns {Promise<HTMLCanvasElement>} Canvas element
-     */
-    async generateProcedural(config) {
-        return new Promise((resolve) => {
-            try {
-                let canvas;
-                
-                if (config.proceduralGenerator) {
-                    // Use custom generator function
-                    const result = config.proceduralGenerator(config);
-                    if (typeof result === 'string') {
-                        // Convert data URL back to canvas
-                        canvas = this.dataURLToCanvas(result);
-                    } else {
-                        canvas = result;
-                    }
-                } else {
-                    // Use default character generator
-                    canvas = this.generateDefaultCharactersCanvas(config);
-                }
-                
-                // Validate and sanitize the canvas for WebGL compatibility
-                const safeCanvas = this.webglTextureManager.sanitizeCanvas(canvas);
-                resolve(safeCanvas);
-            } catch (error) {
-                console.error('Procedural generation failed:', error);
-                resolve(null);
+            if (this.onProgress) {
+                this.onProgress({
+                    type: 'asset-start',
+                    asset: config.key,
+                    progress: this.loadingState.loaded / this.loadingState.total
+                });
             }
-        });
+
+            // Validate configuration
+            const validation = config.validate();
+            if (!validation.valid) {
+                throw new Error(`Invalid configuration: ${validation.errors.join(', ')}`);
+            }
+
+            let assetData;
+            
+            switch (config.source) {
+                case 'external':
+                    assetData = await this.loadExternalAsset(config);
+                    break;
+                case 'procedural':
+                    assetData = await this.generateProceduralAsset(config);
+                    break;
+                case 'hybrid':
+                    assetData = await this.loadHybridAsset(config);
+                    break;
+                default:
+                    throw new Error(`Unsupported source type: ${config.source}`);
+            }
+
+            // Process and extract frames
+            const processedData = await this.processAssetData(assetData, config);
+            
+            // Store in loaded spritesheets
+            this.loadedSpritesheets.set(config.key, {
+                config,
+                data: processedData,
+                loadedAt: Date.now()
+            });
+
+            if (this.onAssetLoaded) {
+                this.onAssetLoaded({
+                    config: config.key,
+                    data: processedData,
+                    characterCount: config.characterMappings.length
+                });
+            }
+
+            return processedData;
+        } catch (error) {
+            if (this.onError) {
+                this.onError({
+                    asset: config.key,
+                    error: error.message
+                });
+            }
+            throw error;
+        }
     }
 
     /**
-     * Generate default character spritesheet as canvas
-     * @param {Object} config - Configuration
-     * @returns {HTMLCanvasElement} Canvas element
+     * Load external sprite asset from URL
+     * @param {SpriteAssetConfig} config - Configuration
+     * @returns {Promise<Object>} Asset data
      */
-    generateDefaultCharactersCanvas(config) {
+    async loadExternalAsset(config) {
+        try {
+            // Check cache first
+            const cached = await this.cache.getAsset(config.assetUrl);
+            if (cached) {
+                return this.createImageFromDataUrl(cached.dataUrl);
+            }
+
+            // Download the asset
+            const downloadResult = await this.cache.downloadAndCacheAsset(config.assetUrl, {
+                timeout: this.loadTimeout,
+                retries: this.retryAttempts
+            });
+
+            return this.createImageFromDataUrl(downloadResult.dataUrl);
+        } catch (error) {
+            throw new Error(`Failed to load external asset ${config.assetUrl}: ${error.message}`);
+        }
+    }
+
+    /**
+     * Generate procedural sprite asset
+     * @param {SpriteAssetConfig} config - Configuration
+     * @returns {Promise<HTMLCanvasElement>} Generated canvas
+     */
+    async generateProceduralAsset(config) {
         const canvas = document.createElement('canvas');
-        const totalWidth = config.frameWidth * config.frameCount;
-        canvas.width = totalWidth;
-        canvas.height = config.frameHeight;
         const ctx = canvas.getContext('2d');
         
-        if (!ctx) {
-            throw new Error('Cannot get 2D rendering context');
+        const expectedDimensions = config.getExpectedDimensions();
+        canvas.width = expectedDimensions.width;
+        canvas.height = expectedDimensions.height;
+
+        // Generate frames based on character mappings
+        for (let i = 0; i < config.characterMappings.length; i++) {
+            const mapping = config.characterMappings[i];
+            const position = config.getFramePosition(mapping.frame);
+            
+            this.generateCharacterFrame(
+                ctx,
+                position,
+                config.frameConfig,
+                mapping
+            );
         }
-        
-        // Clear canvas with solid background
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        // Generate enhanced character frames
-        for (let i = 0; i < config.frameCount; i++) {
-            const x = i * config.frameWidth;
-            this.drawCharacterFrame(ctx, i, x, 0, config.frameWidth, config.frameHeight);
-        }
-        
+
         return canvas;
     }
 
     /**
-     * Draw individual character frame with enhanced graphics
-     * @param {CanvasRenderingContext2D} ctx - Canvas context
-     * @param {number} frameIndex - Frame index
-     * @param {number} x - X position
-     * @param {number} y - Y position
-     * @param {number} width - Frame width
-     * @param {number} height - Frame height
+     * Load hybrid asset (combination of external and procedural)
+     * @param {SpriteAssetConfig} config - Configuration
+     * @returns {Promise<HTMLCanvasElement>} Combined asset
      */
-    drawCharacterFrame(ctx, frameIndex, x, y, width, height) {
-        const centerX = x + width / 2;
-        const centerY = y + height / 2;
-        const padding = 4;
-        const size = Math.min(width, height) - padding * 2;
-        
-        switch (frameIndex) {
-            case 0: // Enhanced Circle
-                this.drawEnhancedCircle(ctx, centerX, centerY, size / 2);
+    async loadHybridAsset(config) {
+        try {
+            // Try external first
+            return await this.loadExternalAsset(config);
+        } catch (externalError) {
+            console.warn(`External asset failed for ${config.key}, using procedural:`, externalError.message);
+            return await this.generateProceduralAsset(config);
+        }
+    }
+
+    /**
+     * Process asset data and extract frames
+     * @param {HTMLImageElement|HTMLCanvasElement} assetData - Raw asset data
+     * @param {SpriteAssetConfig} config - Configuration
+     * @returns {Promise<Object>} Processed data
+     */
+    async processAssetData(assetData, config) {
+        try {
+            // Extract individual frames
+            const frames = await this.frameExtractor.extractFrames(assetData, config);
+            
+            // Process frames with enhancements
+            const processedFrames = await this.frameExtractor.processFrames(frames, {
+                targetSize: 64,
+                enhanceQuality: true,
+                normalizeSize: true,
+                addEffects: false
+            });
+
+            // Validate extracted frames
+            const validation = this.frameExtractor.validateFrames(processedFrames, config);
+            if (!validation.valid) {
+                console.warn(`Frame validation issues for ${config.key}:`, validation.errors);
+            }
+
+            // Create sprite atlas for performance
+            const atlas = await this.frameExtractor.createSpriteAtlas(processedFrames, {
+                frameSize: 64,
+                framesPerRow: Math.ceil(Math.sqrt(processedFrames.length))
+            });
+
+            return {
+                frames: processedFrames,
+                atlas,
+                config: config.toJSON(),
+                validation,
+                processedAt: Date.now()
+            };
+        } catch (error) {
+            throw new Error(`Failed to process asset ${config.key}: ${error.message}`);
+        }
+    }
+
+    /**
+     * Generate a character frame procedurally
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {Object} position - Frame position
+     * @param {Object} frameConfig - Frame configuration
+     * @param {Object} mapping - Character mapping
+     */
+    generateCharacterFrame(ctx, position, frameConfig, mapping) {
+        const centerX = position.x + frameConfig.width / 2;
+        const centerY = position.y + frameConfig.height / 2;
+        const size = Math.min(frameConfig.width, frameConfig.height) * 0.8;
+
+        // Set up drawing style based on character type
+        ctx.save();
+        ctx.translate(centerX, centerY);
+
+        switch (mapping.type) {
+            case 'geometric':
+                this.drawGeometricCharacter(ctx, mapping.skinId, size);
                 break;
-            case 1: // Enhanced Square
-                this.drawEnhancedSquare(ctx, centerX, centerY, size);
+            case 'animal':
+                this.drawAnimalCharacter(ctx, mapping.skinId, size);
                 break;
-            case 2: // Enhanced Triangle
-                this.drawEnhancedTriangle(ctx, centerX, centerY, size);
-                break;
-            case 3: // Enhanced Diamond
-                this.drawEnhancedDiamond(ctx, centerX, centerY, size);
-                break;
-            case 4: // Enhanced Chameleon
-                this.drawEnhancedChameleon(ctx, centerX, centerY, size);
+            case 'retro':
+                this.drawRetroCharacter(ctx, mapping.skinId, size);
                 break;
             default:
-                // Fallback to simple circle
-                this.drawEnhancedCircle(ctx, centerX, centerY, size / 2);
+                this.drawDefaultCharacter(ctx, mapping.skinId, size);
+        }
+
+        ctx.restore();
+    }
+
+    /**
+     * Draw geometric character
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} skinId - Skin ID
+     * @param {number} size - Character size
+     */
+    drawGeometricCharacter(ctx, skinId, size) {
+        const radius = size / 2;
+        
+        // Set colors based on skin ID
+        const colors = this.getCharacterColors(skinId);
+        
+        ctx.fillStyle = colors.primary;
+        ctx.strokeStyle = colors.secondary;
+        ctx.lineWidth = 2;
+
+        switch (skinId) {
+            case 'circle_enhanced':
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'square_enhanced':
+                ctx.fillRect(-radius, -radius, size, size);
+                ctx.strokeRect(-radius, -radius, size, size);
+                break;
+                
+            case 'triangle_enhanced':
+                ctx.beginPath();
+                ctx.moveTo(0, -radius);
+                ctx.lineTo(-radius * 0.866, radius * 0.5);
+                ctx.lineTo(radius * 0.866, radius * 0.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'diamond_enhanced':
+                ctx.beginPath();
+                ctx.moveTo(0, -radius);
+                ctx.lineTo(radius, 0);
+                ctx.lineTo(0, radius);
+                ctx.lineTo(-radius, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'star':
+                this.drawStar(ctx, 0, 0, 5, radius, radius * 0.5);
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'hexagon':
+                this.drawPolygon(ctx, 0, 0, 6, radius);
+                ctx.fill();
+                ctx.stroke();
+                break;
         }
     }
 
     /**
-     * Draw enhanced circle character
+     * Draw animal character (simplified representations)
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} skinId - Skin ID
+     * @param {number} size - Character size
      */
-    drawEnhancedCircle(ctx, centerX, centerY, radius) {
-        // Main body
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    drawAnimalCharacter(ctx, skinId, size) {
+        const radius = size / 2;
+        const colors = this.getCharacterColors(skinId);
         
-        // Gradient fill
-        const gradient = ctx.createRadialGradient(centerX - radius/3, centerY - radius/3, 0, centerX, centerY, radius);
-        gradient.addColorStop(0, '#ffffff');
-        gradient.addColorStop(1, '#cccccc');
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        
-        // Border
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        // Eyes
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(centerX - radius/3, centerY - radius/4, radius/8, 0, Math.PI * 2);
-        ctx.arc(centerX + radius/3, centerY - radius/4, radius/8, 0, Math.PI * 2);
-        ctx.fill();
-    }
+        ctx.fillStyle = colors.primary;
+        ctx.strokeStyle = colors.secondary;
+        ctx.lineWidth = 1;
 
-    /**
-     * Draw enhanced square character
-     */
-    drawEnhancedSquare(ctx, centerX, centerY, size) {
-        const halfSize = size / 2;
-        
-        // Main body
-        const gradient = ctx.createLinearGradient(centerX - halfSize, centerY - halfSize, centerX + halfSize, centerY + halfSize);
-        gradient.addColorStop(0, '#00ff00');
-        gradient.addColorStop(1, '#00aa00');
-        ctx.fillStyle = gradient;
-        ctx.fillRect(centerX - halfSize, centerY - halfSize, size, size);
-        
-        // Border
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(centerX - halfSize, centerY - halfSize, size, size);
-        
-        // Face details
-        ctx.fillStyle = '#000000';
-        const eyeSize = size / 8;
-        ctx.fillRect(centerX - halfSize/2 - eyeSize/2, centerY - halfSize/2, eyeSize, eyeSize);
-        ctx.fillRect(centerX + halfSize/2 - eyeSize/2, centerY - halfSize/2, eyeSize, eyeSize);
-    }
-
-    /**
-     * Draw enhanced triangle character
-     */
-    drawEnhancedTriangle(ctx, centerX, centerY, size) {
-        const halfSize = size / 2;
-        
-        // Main body
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY - halfSize);
-        ctx.lineTo(centerX - halfSize, centerY + halfSize);
-        ctx.lineTo(centerX + halfSize, centerY + halfSize);
-        ctx.closePath();
-        
-        // Gradient fill
-        const gradient = ctx.createLinearGradient(centerX, centerY - halfSize, centerX, centerY + halfSize);
-        gradient.addColorStop(0, '#0080ff');
-        gradient.addColorStop(1, '#0040aa');
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        
-        // Border
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        // Eyes
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(centerX - halfSize/3, centerY, size/12, 0, Math.PI * 2);
-        ctx.arc(centerX + halfSize/3, centerY, size/12, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    /**
-     * Draw enhanced diamond character
-     */
-    drawEnhancedDiamond(ctx, centerX, centerY, size) {
-        const halfSize = size / 2;
-        
-        // Main body
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY - halfSize);
-        ctx.lineTo(centerX + halfSize, centerY);
-        ctx.lineTo(centerX, centerY + halfSize);
-        ctx.lineTo(centerX - halfSize, centerY);
-        ctx.closePath();
-        
-        // Gradient fill
-        const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, halfSize);
-        gradient.addColorStop(0, '#ff80ff');
-        gradient.addColorStop(1, '#aa00aa');
-        ctx.fillStyle = gradient;
-        ctx.fill();
-        
-        // Border
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        // Eyes
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(centerX - halfSize/4, centerY - halfSize/4, size/12, 0, Math.PI * 2);
-        ctx.arc(centerX + halfSize/4, centerY - halfSize/4, size/12, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    /**
-     * Draw enhanced chameleon character
-     */
-    drawEnhancedChameleon(ctx, centerX, centerY, size) {
-        const scale = size / 40; // Scale factor based on original design
-        
-        // Body (wider ellipse with gradient)
-        const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, size/2);
-        gradient.addColorStop(0, '#00ff00');
-        gradient.addColorStop(1, '#008800');
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.ellipse(centerX, centerY, size/3, size/4, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        
-        // Head
-        ctx.fillStyle = '#00cc00';
-        ctx.beginPath();
-        ctx.arc(centerX + size/4, centerY - size/8, size/6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        
-        // Eyes (enhanced with pupils)
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(centerX + size/3, centerY - size/4, size/12, 0, Math.PI * 2);
-        ctx.arc(centerX + size/6, centerY - size/4, size/12, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Pupils
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(centerX + size/3, centerY - size/4, size/20, 0, Math.PI * 2);
-        ctx.arc(centerX + size/6, centerY - size/4, size/20, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    /**
-     * Check if an error is WebGL-related
-     * @param {Error} error - Error to check
-     * @returns {boolean} True if WebGL error
-     */
-    isWebGLError(error) {
-        const webglErrorPatterns = [
-            'texImage2D',
-            'WebGLRenderingContext',
-            'WebGL',
-            'WEBGL',
-            'texture',
-            'Overload resolution failed'
-        ];
-        
-        const errorMessage = error.message || error.toString();
-        return webglErrorPatterns.some(pattern => 
-            errorMessage.toLowerCase().includes(pattern.toLowerCase())
-        );
-    }
-
-    /**
-     * Handle WebGL-specific loading errors
-     * @param {Object} config - Configuration
-     * @param {Error} error - WebGL error
-     * @returns {Promise<boolean>} Recovery success
-     */
-    async handleWebGLLoadingError(config, error) {
-        console.log(`Handling WebGL error for ${config.key}:`, error.message);
-        
-        try {
-            // Force WebGL compatibility mode
-            const emergencyCanvas = this.webglTextureManager.createEmergencyCanvas(
-                config.frameWidth, 
-                config.frameHeight
-            );
-            
-            // Try to create texture with maximum safety
-            const success = this.webglTextureManager.createSafeTexture(
-                `${config.key}-image`, 
-                emergencyCanvas
-            );
-            
-            if (success) {
-                // Create minimal spritesheet configuration
-                this.scene.load.spritesheet(config.key, `${config.key}-image`, {
-                    frameWidth: config.frameWidth,
-                    frameHeight: config.frameHeight,
-                    startFrame: 0,
-                    endFrame: 0, // Single frame for WebGL recovery
-                    spacing: 0,
-                    margin: 0
-                });
+        switch (skinId) {
+            case 'cat':
+                // Cat body (circle)
+                ctx.beginPath();
+                ctx.arc(0, 0, radius * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                // Cat ears (triangles)
+                ctx.beginPath();
+                ctx.moveTo(-radius * 0.4, -radius * 0.8);
+                ctx.lineTo(-radius * 0.2, -radius * 0.4);
+                ctx.lineTo(-radius * 0.6, -radius * 0.4);
+                ctx.closePath();
+                ctx.moveTo(radius * 0.4, -radius * 0.8);
+                ctx.lineTo(radius * 0.6, -radius * 0.4);
+                ctx.lineTo(radius * 0.2, -radius * 0.4);
+                ctx.closePath();
+                ctx.fill();
+                break;
                 
-                this.loadedSpritesheets.set(config.key, {
-                    ...config,
-                    loadTime: 0,
-                    validationPassed: false,
-                    source: 'webgl-recovery'
-                });
+            case 'bird':
+                // Bird body (oval)
+                ctx.beginPath();
+                ctx.ellipse(0, 0, radius * 0.6, radius * 0.8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Bird beak (triangle)
+                ctx.beginPath();
+                ctx.moveTo(radius * 0.6, 0);
+                ctx.lineTo(radius * 0.9, -radius * 0.2);
+                ctx.lineTo(radius * 0.9, radius * 0.2);
+                ctx.closePath();
+                ctx.fill();
+                break;
                 
-                console.warn(`WebGL error recovery successful for ${config.key}`);
-                this.loadingStats.successful++;
-                return true;
+            default:
+                // Default animal (circle with simple features)
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+        }
+    }
+
+    /**
+     * Draw retro character
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} skinId - Skin ID
+     * @param {number} size - Character size
+     */
+    drawRetroCharacter(ctx, skinId, size) {
+        const colors = this.getCharacterColors(skinId);
+        ctx.fillStyle = colors.primary;
+        
+        // Pixel-perfect grid-based drawing
+        const pixelSize = size / 8;
+        
+        switch (skinId) {
+            case 'pacman':
+                // Draw Pac-Man style character
+                this.drawPixelPattern(ctx, [
+                    '00111100',
+                    '01111110',
+                    '11111111',
+                    '11110000',
+                    '11110000',
+                    '11111111',
+                    '01111110',
+                    '00111100'
+                ], pixelSize, colors.primary);
+                break;
+                
+            case 'invader':
+                // Draw Space Invader style
+                this.drawPixelPattern(ctx, [
+                    '00100100',
+                    '00111100',
+                    '01111110',
+                    '11011011',
+                    '11111111',
+                    '01011010',
+                    '10100101',
+                    '01000010'
+                ], pixelSize, colors.primary);
+                break;
+                
+            default:
+                // Default retro block
+                ctx.fillRect(-size/2, -size/2, size, size);
+        }
+    }
+
+    /**
+     * Draw default character
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {string} skinId - Skin ID
+     * @param {number} size - Character size
+     */
+    drawDefaultCharacter(ctx, skinId, size) {
+        const colors = this.getCharacterColors(skinId);
+        ctx.fillStyle = colors.primary;
+        ctx.strokeStyle = colors.secondary;
+        ctx.lineWidth = 2;
+        
+        const radius = size / 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    /**
+     * Get character colors based on skin ID
+     * @param {string} skinId - Skin ID
+     * @returns {Object} Color scheme
+     */
+    getCharacterColors(skinId) {
+        const colorSchemes = {
+            circle_enhanced: { primary: '#ffffff', secondary: '#cccccc' },
+            square_enhanced: { primary: '#00ff00', secondary: '#00aa00' },
+            triangle_enhanced: { primary: '#0080ff', secondary: '#0040aa' },
+            diamond_enhanced: { primary: '#ff80ff', secondary: '#aa00aa' },
+            star: { primary: '#ffff00', secondary: '#cccc00' },
+            hexagon: { primary: '#ff8000', secondary: '#cc6600' },
+            cat: { primary: '#ffa500', secondary: '#cc8400' },
+            dog: { primary: '#8b4513', secondary: '#654321' },
+            bird: { primary: '#4169e1', secondary: '#2e4bc7' },
+            fish: { primary: '#00ced1', secondary: '#00a5a8' },
+            butterfly: { primary: '#ff69b4', secondary: '#cc5490' },
+            bee: { primary: '#ffd700', secondary: '#ccac00' },
+            pacman: { primary: '#ffff00', secondary: '#cccc00' },
+            invader: { primary: '#00ff00', secondary: '#00cc00' },
+            mushroom: { primary: '#ff0000', secondary: '#cc0000' },
+            coin: { primary: '#ffd700', secondary: '#b8860b' }
+        };
+        
+        return colorSchemes[skinId] || { primary: '#ffffff', secondary: '#cccccc' };
+    }
+
+    /**
+     * Draw star shape
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {number} cx - Center X
+     * @param {number} cy - Center Y
+     * @param {number} spikes - Number of spikes
+     * @param {number} outerRadius - Outer radius
+     * @param {number} innerRadius - Inner radius
+     */
+    drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius) {
+        let rot = Math.PI / 2 * 3;
+        let x = cx;
+        let y = cy;
+        const step = Math.PI / spikes;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerRadius);
+        
+        for (let i = 0; i < spikes; i++) {
+            x = cx + Math.cos(rot) * outerRadius;
+            y = cy + Math.sin(rot) * outerRadius;
+            ctx.lineTo(x, y);
+            rot += step;
+
+            x = cx + Math.cos(rot) * innerRadius;
+            y = cy + Math.sin(rot) * innerRadius;
+            ctx.lineTo(x, y);
+            rot += step;
+        }
+        
+        ctx.lineTo(cx, cy - outerRadius);
+        ctx.closePath();
+    }
+
+    /**
+     * Draw polygon
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {number} cx - Center X
+     * @param {number} cy - Center Y
+     * @param {number} sides - Number of sides
+     * @param {number} radius - Radius
+     */
+    drawPolygon(ctx, cx, cy, sides, radius) {
+        const angle = (Math.PI * 2) / sides;
+        
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+            const x = cx + radius * Math.cos(i * angle - Math.PI / 2);
+            const y = cy + radius * Math.sin(i * angle - Math.PI / 2);
+            
+            if (i === 0) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
             }
-        } catch (recoveryError) {
-            console.error(`WebGL error recovery failed for ${config.key}:`, recoveryError);
         }
-        
-        // If WebGL recovery fails, try regular fallback
-        return this.loadFallback(config);
+        ctx.closePath();
     }
+
     /**
-     * Try to load using fallback configuration
-     * @param {Object} config - Original configuration
-     * @returns {Promise<boolean>} Success status
+     * Draw pixel pattern
+     * @param {CanvasRenderingContext2D} ctx - Canvas context
+     * @param {Array} pattern - Pattern array
+     * @param {number} pixelSize - Size of each pixel
+     * @param {string} color - Fill color
      */
-    async loadFallback(config) {
-        this.loadingStats.fallbackUsed++;
+    drawPixelPattern(ctx, pattern, pixelSize, color) {
+        ctx.fillStyle = color;
         
-        if (config.fallback === 'procedural') {
-            console.log(`Using procedural fallback for ${config.key}`);
-            const fallbackConfig = { ...config, source: 'procedural' };
-            
-            try {
-                const canvas = await this.generateProcedural(fallbackConfig);
-                if (canvas) {
-                    this.registerWithPhaserWebGLSafe(fallbackConfig, canvas);
-                    this.loadedSpritesheets.set(config.key, {
-                        ...fallbackConfig,
-                        loadTime: 0,
-                        validationPassed: false,
-                        source: 'procedural-fallback'
-                    });
-                    this.loadingStats.successful++;
-                    return true;
+        for (let y = 0; y < pattern.length; y++) {
+            for (let x = 0; x < pattern[y].length; x++) {
+                if (pattern[y][x] === '1') {
+                    const pixelX = (x - pattern[y].length / 2) * pixelSize;
+                    const pixelY = (y - pattern.length / 2) * pixelSize;
+                    ctx.fillRect(pixelX, pixelY, pixelSize, pixelSize);
                 }
-            } catch (error) {
-                console.error(`Procedural fallback failed for ${config.key}:`, error);
             }
-        } else if (config.fallback && this.configurations.has(config.fallback)) {
-            console.log(`Using fallback configuration ${config.fallback} for ${config.key}`);
-            const fallbackConfig = this.configurations.get(config.fallback);
-            return this.loadSpritesheet({ ...fallbackConfig, key: config.key });
         }
+    }
+
+    /**
+     * Create image from data URL
+     * @param {string} dataUrl - Data URL
+     * @returns {Promise<HTMLImageElement>} Image element
+     */
+    createImageFromDataUrl(dataUrl) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = dataUrl;
+        });
+    }
+
+    /**
+     * Create loading batches for concurrency control
+     * @param {Array} configs - Configuration array
+     * @returns {Array} Array of batches
+     */
+    createLoadingBatches(configs) {
+        const batches = [];
+        for (let i = 0; i < configs.length; i += this.maxConcurrentLoads) {
+            batches.push(configs.slice(i, i + this.maxConcurrentLoads));
+        }
+        return batches;
+    }
+
+    /**
+     * Load fallback asset when primary fails
+     * @param {SpriteAssetConfig} config - Original configuration
+     * @returns {Promise<Object>} Fallback asset data
+     */
+    async loadFallbackAsset(config) {
+        // Create a procedural version of the asset
+        const fallbackConfig = config.clone();
+        fallbackConfig.source = 'procedural';
         
-        // Final fallback: generate emergency spritesheet
-        console.warn(`All fallbacks failed for ${config.key}, generating emergency spritesheet`);
-        return this.generateEmergencyFallback(config);
-    }
-
-    /**
-     * Register spritesheet with Phaser texture manager using WebGL-safe method
-     * @param {Object} config - Configuration
-     * @param {HTMLCanvasElement} canvas - Canvas source
-     */
-    registerWithPhaserWebGLSafe(config, canvas) {
-        try {
-            // Use WebGL texture manager for safe texture creation
-            const success = this.webglTextureManager.createSafeTexture(`${config.key}-image`, canvas);
-            
-            if (!success) {
-                throw new Error('Failed to create WebGL-safe texture');
-            }
-            
-            // Create spritesheet configuration
-            this.scene.load.spritesheet(config.key, `${config.key}-image`, {
-                frameWidth: config.frameWidth,
-                frameHeight: config.frameHeight,
-                startFrame: 0,
-                endFrame: config.frameCount - 1,
-                spacing: config.spacing || 0,
-                margin: config.margin || 0
-            });
-            
-            console.log(`✓ WebGL-safe texture registered for ${config.key}`);
-        } catch (error) {
-            console.error(`Failed to register WebGL-safe texture for ${config.key}:`, error);
-            throw error;
-        }
-    }
-
-    /**
-     * Register spritesheet with Phaser texture manager from asset with WebGL safety
-     * @param {Object} config - Configuration
-     * @param {Object} asset - Loaded asset
-     */
-    registerWithPhaserFromAsset(config, asset) {
-        try {
-            let canvas;
-            
-            if (asset.texture) {
-                // Texture already exists in Phaser
-                console.log(`Using existing Phaser texture for ${config.key}`);
-                return; // No need to register again
-            } else if (asset.canvas) {
-                canvas = asset.canvas;
-            } else {
-                throw new Error('Asset has no usable texture or canvas data');
-            }
-            
-            // Use WebGL-safe registration
-            this.registerWithPhaserWebGLSafe(config, canvas);
-        } catch (error) {
-            console.error(`Failed to register asset-based texture for ${config.key}:`, error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get loaded spritesheet configuration
-     * @param {string} key - Spritesheet key
-     * @returns {Object|null} Configuration or null if not found
-     */
-    getConfiguration(key) {
-        return this.loadedSpritesheets.get(key) || null;
-    }
-
-    /**
-     * Check if spritesheet is loaded
-     * @param {string} key - Spritesheet key
-     * @returns {boolean} True if loaded
-     */
-    isLoaded(key) {
-        return this.loadedSpritesheets.has(key);
-    }
-
-    /**
-     * Generate emergency fallback spritesheet with WebGL safety
-     * @param {Object} config - Configuration
-     * @returns {Promise<boolean>} Success status
-     */
-    async generateEmergencyFallback(config) {
-        try {
-            const canvas = document.createElement('canvas');
-            canvas.width = config.frameWidth * (config.frameCount || 1);
-            canvas.height = config.frameHeight;
-            
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-                throw new Error('Cannot get 2D rendering context for emergency fallback');
-            }
-            
-            // Create simple colored rectangles with solid background
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            for (let i = 0; i < (config.frameCount || 1); i++) {
-                const x = i * config.frameWidth;
-                ctx.fillStyle = `hsl(${i * 60}, 70%, 60%)`;
-                ctx.fillRect(x + 2, 2, config.frameWidth - 4, config.frameHeight - 4);
-                
-                // Add simple character indicator
-                ctx.fillStyle = '#000000';
-                ctx.font = '12px Arial';
-                ctx.textAlign = 'center';
-                ctx.fillText(`${i + 1}`, x + config.frameWidth / 2, config.frameHeight / 2);
-            }
-            
-            // Use WebGL-safe texture creation
-            const success = this.webglTextureManager.createSafeTexture(`${config.key}-image`, canvas);
-            
-            if (success) {
-                // Create spritesheet configuration
-                this.scene.load.spritesheet(config.key, `${config.key}-image`, {
-                    frameWidth: config.frameWidth,
-                    frameHeight: config.frameHeight,
-                    startFrame: 0,
-                    endFrame: (config.frameCount || 1) - 1,
-                    spacing: config.spacing || 0,
-                    margin: config.margin || 0
-                });
-                
-                this.loadedSpritesheets.set(config.key, {
-                    ...config,
-                    loadTime: 0,
-                    validationPassed: false,
-                    source: 'emergency-fallback'
-                });
-                
-                console.warn(`Emergency fallback generated for ${config.key}`);
-                return true;
-            } else {
-                throw new Error('WebGL texture creation failed even for emergency fallback');
-            }
-            
-        } catch (error) {
-            console.error(`Emergency fallback failed for ${config.key}:`, error);
-            return false;
-        }
+        return await this.generateProceduralAsset(fallbackConfig);
     }
 
     /**
      * Get loading statistics
-     * @returns {Object} Loading statistics
+     * @returns {Object} Statistics
      */
-    getLoadingStats() {
+    getLoadingStatistics() {
         return {
-            ...this.loadingStats,
-            successRate: this.loadingStats.attempted > 0 
-                ? (this.loadingStats.successful / this.loadingStats.attempted) * 100 
-                : 0,
-            fallbackRate: this.loadingStats.attempted > 0 
-                ? (this.loadingStats.fallbackUsed / this.loadingStats.attempted) * 100 
-                : 0
+            ...this.loadingState,
+            loadedConfigurations: Array.from(this.loadedSpritesheets.keys()),
+            cacheStatistics: this.cache.getStatistics(),
+            successRate: this.loadingState.total > 0 ? 
+                (this.loadingState.loaded / this.loadingState.total) * 100 : 0
         };
     }
 
     /**
-     * Get validation statistics from validator
-     * @returns {Object} Validation statistics
+     * Get loaded spritesheet data
+     * @param {string} key - Spritesheet key
+     * @returns {Object|null} Spritesheet data or null if not found
      */
-    getValidationStats() {
-        return this.validator.getValidationStatistics();
+    getLoadedSpritesheet(key) {
+        return this.loadedSpritesheets.get(key) || null;
     }
 
     /**
-     * Get asset loader statistics
-     * @returns {Object} Asset loader statistics
+     * Get all loaded spritesheets
+     * @returns {Map} Map of loaded spritesheets
      */
-    getAssetLoaderStats() {
-        return this.assetLoader.getStatistics();
+    getAllLoadedSpritesheets() {
+        return new Map(this.loadedSpritesheets);
     }
 
     /**
-     * Convert data URL to canvas element (synchronous approach)
-     * @param {string} dataURL - Data URL string
-     * @returns {HTMLCanvasElement} Canvas element
-     */
-    dataURLToCanvas(dataURL) {
-        // For procedural generation, we should work with canvas directly
-        // This method is kept for compatibility but may require async handling
-        const img = new Image();
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        
-        if (!ctx) {
-            throw new Error('Cannot get 2D context for canvas conversion');
-        }
-        
-        // This is a simplified version - for production use, handle async properly
-        console.warn('dataURLToCanvas: Consider using canvas directly instead of data URLs');
-        
-        // Return an emergency canvas if data URL conversion is needed
-        canvas.width = 64;
-        canvas.height = 64;
-        ctx.fillStyle = '#808080';
-        ctx.fillRect(0, 0, 64, 64);
-        
-        return canvas;
-    }
-
-    /**
-     * Get WebGL texture manager statistics
-     * @returns {Object} WebGL texture manager statistics
-     */
-    getWebGLStats() {
-        return this.webglTextureManager.getStatistics();
-    }
-
-    /**
-     * Get comprehensive loading report with WebGL stats
-     * @returns {Object} Comprehensive loading report
-     */
-    getLoadingReport() {
-        return {
-            spritesheetStats: this.getLoadingStats(),
-            validationStats: this.getValidationStats(),
-            assetLoaderStats: this.getAssetLoaderStats(),
-            webglStats: this.getWebGLStats(),
-            loadedSpritesheets: Array.from(this.loadedSpritesheets.entries()).map(([key, config]) => ({
-                key,
-                source: config.source,
-                loadTime: config.loadTime,
-                validated: config.validationPassed
-            }))
-        };
-    }
-
-    /**
-     * Get all loaded spritesheet keys
-     * @returns {Array<string>} Array of loaded spritesheet keys
-     */
-    getLoadedKeys() {
-        return Array.from(this.loadedSpritesheets.keys());
-    }
-
-    /**
-     * Clear all caches and reset statistics
+     * Clear all loaded spritesheets and cache
      */
     clearAll() {
         this.loadedSpritesheets.clear();
-        this.configurations.clear();
-        this.assetLoader.clearCache();
-        this.validator.clearHistory();
-        this.loadingStats = {
-            attempted: 0,
-            successful: 0,
+        this.cache.clearCache(true);
+        this.frameExtractor.dispose();
+        
+        // Reset loading state
+        this.loadingState = {
+            total: 0,
+            loaded: 0,
             failed: 0,
-            fallbackUsed: 0
+            currentAsset: null
         };
+    }
+
+    /**
+     * Preload high-priority assets
+     * @returns {Promise<Object>} Preload results
+     */
+    async preloadHighPriorityAssets() {
+        const highPriorityConfigs = SPRITE_CONFIGURATIONS.primary;
+        
+        return await this.loadAllSprites({
+            loadPrimary: true,
+            loadSecondary: false,
+            enableFallback: true
+        });
     }
 }
 

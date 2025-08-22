@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sprite-Based Characters Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .test-section {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #444;
+        }
+        
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .character-preview {
+            background-color: #333;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            border: 2px solid #555;
+            transition: border-color 0.3s;
+        }
+        
+        .character-preview:hover {
+            border-color: #0080ff;
+        }
+        
+        .character-canvas {
+            width: 64px;
+            height: 64px;
+            border: 1px solid #666;
+            margin: 10px auto;
+            display: block;
+            background: linear-gradient(45deg, #222 25%, transparent 25%), 
+                        linear-gradient(-45deg, #222 25%, transparent 25%), 
+                        linear-gradient(45deg, transparent 75%, #222 75%), 
+                        linear-gradient(-45deg, transparent 75%, #222 75%);
+            background-size: 8px 8px;
+            background-position: 0 0, 0 4px, 4px -4px, -4px 0px;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-success { background-color: #00ff00; }
+        .status-warning { background-color: #ffaa00; }
+        .status-error { background-color: #ff0000; }
+        .status-loading { background-color: #0080ff; }
+        
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .btn {
+            background-color: #0080ff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        
+        .btn:hover {
+            background-color: #0066cc;
+        }
+        
+        .btn:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+        }
+        
+        .log-area {
+            background-color: #1a1a1a;
+            border: 1px solid #444;
+            padding: 10px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .stat-card {
+            background-color: #333;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ff00;
+        }
+        
+        .sprite-atlas {
+            max-width: 100%;
+            border: 1px solid #666;
+            background: repeating-linear-gradient(
+                45deg,
+                #333,
+                #333 10px,
+                #444 10px,
+                #444 20px
+            );
+        }
+        
+        .validation-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        
+        .validation-success {
+            background-color: rgba(0, 255, 0, 0.1);
+            border-left-color: #00ff00;
+        }
+        
+        .validation-warning {
+            background-color: rgba(255, 170, 0, 0.1);
+            border-left-color: #ffaa00;
+        }
+        
+        .validation-error {
+            background-color: rgba(255, 0, 0, 0.1);
+            border-left-color: #ff0000;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0080ff, #00ff80);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 Sprite-Based Characters Test Suite</h1>
+            <p>Comprehensive testing of the enhanced character system with external sprite assets</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="initializeSystem()">Initialize Sprite System</button>
+            <button class="btn" onclick="loadAllAssets()">Load All Assets</button>
+            <button class="btn" onclick="runValidation()">Run Validation</button>
+            <button class="btn" onclick="testPerformance()">Performance Test</button>
+            <button class="btn" onclick="clearAll()">Clear All</button>
+        </div>
+
+        <div class="test-section">
+            <h2>System Status</h2>
+            <div class="stats-grid" id="systemStats">
+                <div class="stat-card">
+                    <div class="stat-value" id="loadedAssets">0</div>
+                    <div>Loaded Assets</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="spriteSkins">0</div>
+                    <div>Sprite Skins</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="successRate">0%</div>
+                    <div>Success Rate</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalMemory">0KB</div>
+                    <div>Memory Usage</div>
+                </div>
+            </div>
+            
+            <div class="progress-bar">
+                <div class="progress-fill" id="loadingProgress"></div>
+            </div>
+            <div id="loadingStatus">Ready to start</div>
+        </div>
+
+        <div class="test-section">
+            <h2>Character Previews</h2>
+            <div class="test-grid" id="characterGrid">
+                <!-- Character previews will be populated here -->
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>Sprite Assets</h2>
+            <div id="spriteAssetsContainer">
+                <!-- Sprite assets will be displayed here -->
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>Validation Results</h2>
+            <div id="validationResults">
+                <p>Click "Run Validation" to start validation tests</p>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>Test Log</h2>
+            <div class="log-area" id="testLog"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import SkinManager from './src/utils/skins.js';
+        import SpritesheetLoader from './src/utils/SpritesheetLoader.js';
+        import AssetValidator from './src/utils/AssetValidator.js';
+        import { SPRITE_CONFIGURATIONS, validateAllConfigurations } from './src/utils/FreeSpriteConfigs.js';
+
+        // Global test state
+        let testState = {
+            skinManager: null,
+            spriteLoader: null,
+            validator: null,
+            loadedAssets: new Map(),
+            characters: [],
+            startTime: Date.now()
+        };
+
+        // Initialize global functions
+        window.initializeSystem = initializeSystem;
+        window.loadAllAssets = loadAllAssets;
+        window.runValidation = runValidation;
+        window.testPerformance = testPerformance;
+        window.clearAll = clearAll;
+
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logArea = document.getElementById('testLog');
+            const prefix = type === 'error' ? '❌' : type === 'warning' ? '⚠️' : type === 'success' ? '✅' : 'ℹ️';
+            logArea.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            logArea.scrollTop = logArea.scrollHeight;
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        function updateProgress(percentage, status) {
+            const progressFill = document.getElementById('loadingProgress');
+            const statusElement = document.getElementById('loadingStatus');
+            
+            progressFill.style.width = `${percentage}%`;
+            statusElement.textContent = status;
+        }
+
+        function updateStats() {
+            const stats = testState.skinManager?.getStatistics() || {};
+            const spriteStatus = testState.skinManager?.getSpriteSystemStatus() || {};
+            
+            document.getElementById('loadedAssets').textContent = spriteStatus.loadedAssets?.length || 0;
+            document.getElementById('spriteSkins').textContent = stats.sprites?.total || 0;
+            document.getElementById('successRate').textContent = `${Math.round(stats.sprites?.unlockedPercentage || 0)}%`;
+            
+            // Calculate memory usage
+            let totalMemory = 0;
+            testState.loadedAssets.forEach(asset => {
+                if (asset.frames) {
+                    totalMemory += asset.frames.length * 64 * 64 * 4; // Rough estimate
+                }
+            });
+            document.getElementById('totalMemory').textContent = `${Math.round(totalMemory / 1024)}KB`;
+        }
+
+        async function initializeSystem() {
+            try {
+                log('Initializing sprite-based character system...');
+                updateProgress(10, 'Initializing SkinManager...');
+
+                testState.skinManager = SkinManager;
+                testState.validator = new AssetValidator({
+                    strictMode: false,
+                    enableQualityEnhancement: true
+                });
+
+                updateProgress(30, 'Validating configurations...');
+                
+                // Validate configurations
+                const configValidation = validateAllConfigurations();
+                if (!configValidation.valid) {
+                    log(`Configuration validation errors: ${configValidation.errors.join(', ')}`, 'error');
+                } else {
+                    log('Configuration validation passed', 'success');
+                }
+
+                updateProgress(50, 'Initializing sprite system...');
+
+                // Initialize sprite system
+                const initResult = await testState.skinManager.initializeSpriteSystem({
+                    onProgress: (data) => {
+                        log(`Loading progress: ${data.asset || 'Unknown'}`);
+                        updateProgress(50 + (data.progress * 30), `Loading ${data.asset}...`);
+                    },
+                    onError: (error) => {
+                        log(`Asset loading error: ${error.error}`, 'error');
+                    }
+                });
+
+                updateProgress(90, 'Finalizing initialization...');
+
+                if (initResult.success) {
+                    log(`Sprite system initialized successfully. Loaded ${initResult.totalSpriteSkins} sprite skins`, 'success');
+                    updateStats();
+                    await updateCharacterGrid();
+                } else {
+                    log(`Sprite system initialization failed: ${initResult.error}`, 'error');
+                }
+
+                updateProgress(100, 'Initialization complete');
+
+            } catch (error) {
+                log(`Initialization failed: ${error.message}`, 'error');
+                updateProgress(0, 'Initialization failed');
+            }
+        }
+
+        async function loadAllAssets() {
+            try {
+                log('Loading all sprite assets...');
+                updateProgress(0, 'Starting asset loading...');
+
+                if (!testState.skinManager?.spriteLoader) {
+                    log('Sprite loader not initialized. Please initialize system first.', 'error');
+                    return;
+                }
+
+                const loadResults = await testState.skinManager.spriteLoader.loadAllSprites({
+                    loadPrimary: true,
+                    loadSecondary: true,
+                    enableFallback: true
+                });
+
+                updateProgress(70, 'Processing loaded assets...');
+
+                // Store loaded assets
+                loadResults.success.forEach(result => {
+                    testState.loadedAssets.set(result.config, result.data);
+                });
+
+                loadResults.fallbacks.forEach(result => {
+                    testState.loadedAssets.set(result.config + '_fallback', result.data);
+                });
+
+                log(`Asset loading complete. Success: ${loadResults.success.length}, Failed: ${loadResults.failed.length}, Fallbacks: ${loadResults.fallbacks.length}`, 'success');
+                
+                if (loadResults.failed.length > 0) {
+                    loadResults.failed.forEach(failure => {
+                        log(`Failed to load ${failure.config}: ${failure.error}`, 'warning');
+                    });
+                }
+
+                updateProgress(90, 'Updating display...');
+                updateStats();
+                await updateCharacterGrid();
+                await updateSpriteAssets();
+                
+                updateProgress(100, 'All assets loaded');
+
+            } catch (error) {
+                log(`Asset loading failed: ${error.message}`, 'error');
+                updateProgress(0, 'Asset loading failed');
+            }
+        }
+
+        async function updateCharacterGrid() {
+            const grid = document.getElementById('characterGrid');
+            grid.innerHTML = '';
+
+            if (!testState.skinManager) {
+                grid.innerHTML = '<p>SkinManager not initialized</p>';
+                return;
+            }
+
+            const allSkins = testState.skinManager.getSkins();
+            const spriteSkins = testState.skinManager.getSpriteSkins();
+
+            log(`Displaying ${allSkins.length} total skins (${spriteSkins.length} sprite-based)`);
+
+            for (const skin of allSkins) {
+                const preview = document.createElement('div');
+                preview.className = 'character-preview';
+                
+                const statusClass = skin.source === 'sprite' ? 'status-success' : 'status-warning';
+                const skinType = skin.source === 'sprite' ? 'Sprite' : 'Procedural';
+                
+                preview.innerHTML = `
+                    <div>
+                        <span class="status-indicator ${statusClass}"></span>
+                        ${skin.name} (${skinType})
+                    </div>
+                    <canvas class="character-canvas" width="64" height="64" id="canvas-${skin.id}"></canvas>
+                    <div>
+                        <small>Unlock: ${skin.unlockRequirement?.value || 0} points</small><br>
+                        <small>${skin.description}</small>
+                    </div>
+                `;
+                
+                grid.appendChild(preview);
+
+                // Render character preview
+                try {
+                    await renderCharacterPreview(skin, `canvas-${skin.id}`);
+                } catch (error) {
+                    log(`Failed to render preview for ${skin.name}: ${error.message}`, 'warning');
+                }
+            }
+        }
+
+        async function renderCharacterPreview(skin, canvasId) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 64, 64);
+
+            if (skin.source === 'sprite' && skin.spriteData) {
+                // Render sprite-based character
+                try {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, 64, 64);
+                    };
+                    img.src = skin.spriteData.assetData.dataUrl;
+                } catch (error) {
+                    log(`Error rendering sprite for ${skin.name}: ${error.message}`, 'warning');
+                    renderFallbackCharacter(ctx, skin);
+                }
+            } else {
+                // Render procedural character
+                renderFallbackCharacter(ctx, skin);
+            }
+        }
+
+        function renderFallbackCharacter(ctx, skin) {
+            // Simple fallback rendering
+            const centerX = 32;
+            const centerY = 32;
+            const size = 24;
+
+            ctx.fillStyle = skin.visual?.primaryColor || '#ffffff';
+            ctx.strokeStyle = skin.visual?.secondaryColor || '#cccccc';
+            ctx.lineWidth = 2;
+
+            // Draw based on skin ID
+            if (skin.id.includes('circle')) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else if (skin.id.includes('square')) {
+                ctx.fillRect(centerX - size/2, centerY - size/2, size, size);
+                ctx.strokeRect(centerX - size/2, centerY - size/2, size, size);
+            } else {
+                // Default circle
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        async function updateSpriteAssets() {
+            const container = document.getElementById('spriteAssetsContainer');
+            container.innerHTML = '';
+
+            if (testState.loadedAssets.size === 0) {
+                container.innerHTML = '<p>No sprite assets loaded</p>';
+                return;
+            }
+
+            testState.loadedAssets.forEach((asset, configKey) => {
+                const assetDiv = document.createElement('div');
+                assetDiv.style.marginBottom = '20px';
+                assetDiv.style.padding = '15px';
+                assetDiv.style.backgroundColor = '#333';
+                assetDiv.style.borderRadius = '5px';
+
+                let atlasImg = '';
+                if (asset.atlas && asset.atlas.atlasDataUrl) {
+                    atlasImg = `<img src="${asset.atlas.atlasDataUrl}" class="sprite-atlas" alt="Sprite Atlas for ${configKey}">`;
+                }
+
+                assetDiv.innerHTML = `
+                    <h3>${configKey}</h3>
+                    <p>Frames: ${asset.frames?.length || 0}</p>
+                    <p>Processed: ${new Date(asset.processedAt).toLocaleTimeString()}</p>
+                    ${atlasImg}
+                `;
+
+                container.appendChild(assetDiv);
+            });
+        }
+
+        async function runValidation() {
+            try {
+                log('Running comprehensive validation...');
+                updateProgress(0, 'Starting validation...');
+
+                const results = document.getElementById('validationResults');
+                results.innerHTML = '<h3>Validation in progress...</h3>';
+
+                if (!testState.validator) {
+                    testState.validator = new AssetValidator();
+                }
+
+                const validationResults = [];
+                let completed = 0;
+                const total = testState.loadedAssets.size;
+
+                updateProgress(10, 'Validating assets...');
+
+                for (const [configKey, asset] of testState.loadedAssets.entries()) {
+                    try {
+                        // Get the configuration for this asset
+                        const allConfigs = [...SPRITE_CONFIGURATIONS.primary, ...SPRITE_CONFIGURATIONS.secondary];
+                        const config = allConfigs.find(c => c.key === configKey.replace('_fallback', ''));
+
+                        if (config && asset.frames && asset.frames.length > 0) {
+                            // Validate first frame as representative
+                            const frameData = {
+                                dataUrl: asset.frames[0].dataUrl,
+                                width: asset.frames[0].width,
+                                height: asset.frames[0].height
+                            };
+
+                            const validation = await testState.validator.validateAsset(frameData, config);
+                            validationResults.push({
+                                assetKey: configKey,
+                                ...validation
+                            });
+
+                            log(`Validated ${configKey}: ${validation.valid ? 'PASS' : 'FAIL'}`, validation.valid ? 'success' : 'warning');
+                        }
+                    } catch (error) {
+                        log(`Validation failed for ${configKey}: ${error.message}`, 'error');
+                    }
+
+                    completed++;
+                    updateProgress(10 + (completed / total) * 70, `Validating ${configKey}...`);
+                }
+
+                updateProgress(85, 'Generating validation report...');
+
+                // Create comprehensive report
+                const report = testState.validator.createValidationReport(validationResults);
+                
+                // Display results
+                results.innerHTML = `
+                    <h3>Validation Report</h3>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">${report.summary.total}</div>
+                            <div>Total Assets</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${report.summary.passed}</div>
+                            <div>Passed</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${report.summary.failed}</div>
+                            <div>Failed</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${Math.round(report.summary.successRate)}%</div>
+                            <div>Success Rate</div>
+                        </div>
+                    </div>
+                `;
+
+                // Add individual validation results
+                validationResults.forEach(result => {
+                    const resultDiv = document.createElement('div');
+                    resultDiv.className = `validation-result validation-${result.valid ? 'success' : 'error'}`;
+                    
+                    resultDiv.innerHTML = `
+                        <h4>${result.assetKey}</h4>
+                        <p><strong>Status:</strong> ${result.valid ? 'VALID' : 'INVALID'}</p>
+                        ${result.errors.length > 0 ? `<p><strong>Errors:</strong> ${result.errors.join(', ')}</p>` : ''}
+                        ${result.warnings.length > 0 ? `<p><strong>Warnings:</strong> ${result.warnings.join(', ')}</p>` : ''}
+                        ${result.recommendations.length > 0 ? `<p><strong>Recommendations:</strong> ${result.recommendations.join(', ')}</p>` : ''}
+                    `;
+                    
+                    results.appendChild(resultDiv);
+                });
+
+                log(`Validation complete. ${report.summary.passed}/${report.summary.total} assets passed`, 'success');
+                updateProgress(100, 'Validation complete');
+
+            } catch (error) {
+                log(`Validation failed: ${error.message}`, 'error');
+                updateProgress(0, 'Validation failed');
+            }
+        }
+
+        async function testPerformance() {
+            try {
+                log('Running performance tests...');
+                updateProgress(0, 'Starting performance tests...');
+
+                const startTime = Date.now();
+                let testResults = {
+                    loadTime: 0,
+                    memoryUsage: 0,
+                    renderTime: 0,
+                    cacheHitRate: 0
+                };
+
+                // Test loading performance
+                updateProgress(20, 'Testing loading performance...');
+                const loadStart = Date.now();
+                
+                if (testState.skinManager?.spriteLoader) {
+                    const stats = testState.skinManager.spriteLoader.getLoadingStatistics();
+                    testResults.loadTime = stats.loadingTime || (Date.now() - testState.startTime);
+                    testResults.cacheHitRate = stats.cacheStatistics?.hitRate || 0;
+                }
+
+                // Test memory usage
+                updateProgress(40, 'Calculating memory usage...');
+                let totalMemory = 0;
+                testState.loadedAssets.forEach(asset => {
+                    if (asset.frames) {
+                        totalMemory += asset.frames.length * 64 * 64 * 4; // RGBA bytes
+                    }
+                });
+                testResults.memoryUsage = totalMemory;
+
+                // Test rendering performance
+                updateProgress(60, 'Testing rendering performance...');
+                const renderStart = Date.now();
+                await updateCharacterGrid();
+                testResults.renderTime = Date.now() - renderStart;
+
+                updateProgress(80, 'Generating performance report...');
+
+                const performanceReport = `
+                    <h3>Performance Test Results</h3>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">${testResults.loadTime}ms</div>
+                            <div>Load Time</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${Math.round(testResults.memoryUsage / 1024)}KB</div>
+                            <div>Memory Usage</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${testResults.renderTime}ms</div>
+                            <div>Render Time</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${Math.round(testResults.cacheHitRate)}%</div>
+                            <div>Cache Hit Rate</div>
+                        </div>
+                    </div>
+                `;
+
+                const validationResults = document.getElementById('validationResults');
+                validationResults.innerHTML = performanceReport;
+
+                log(`Performance test complete. Load: ${testResults.loadTime}ms, Memory: ${Math.round(testResults.memoryUsage/1024)}KB, Render: ${testResults.renderTime}ms`, 'success');
+                updateProgress(100, 'Performance test complete');
+
+            } catch (error) {
+                log(`Performance test failed: ${error.message}`, 'error');
+                updateProgress(0, 'Performance test failed');
+            }
+        }
+
+        function clearAll() {
+            log('Clearing all test data...');
+            
+            testState.loadedAssets.clear();
+            testState.characters = [];
+            
+            if (testState.skinManager?.spriteLoader) {
+                testState.skinManager.spriteLoader.clearAll();
+            }
+            
+            if (testState.validator) {
+                testState.validator.resetStatistics();
+            }
+
+            document.getElementById('characterGrid').innerHTML = '<p>No characters loaded</p>';
+            document.getElementById('spriteAssetsContainer').innerHTML = '<p>No sprite assets loaded</p>';
+            document.getElementById('validationResults').innerHTML = '<p>Click "Run Validation" to start validation tests</p>';
+            
+            updateStats();
+            updateProgress(0, 'Ready to start');
+            
+            log('All data cleared', 'success');
+        }
+
+        // Auto-initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            log('Sprite-Based Characters Test Suite loaded');
+            log('Click "Initialize System" to begin testing');
+        });
+    </script>
+</body>
+</html>
