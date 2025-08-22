@@ -13,8 +13,8 @@ import SpriteAssetConfig from './SpriteAssetConfig.js';
  */
 const KENNEY_ROGUELIKE_CONFIG = new SpriteAssetConfig({
     key: "kenney-roguelike",
-    source: "external",
-    assetUrl: "https://kenney.nl/content/3-assets/45-roguelike-characters/roguelike-characters.png",
+    source: "file",
+    path: "assets/spritesheets/external/kenney/roguelike-characters.png",
     license: "CC0",
     attribution: "Kenney.nl",
     frameWidth: 16,
@@ -48,8 +48,8 @@ const KENNEY_ROGUELIKE_CONFIG = new SpriteAssetConfig({
  */
 const KENNEY_PLATFORMER_CONFIG = new SpriteAssetConfig({
     key: "kenney-platformer",
-    source: "external",
-    assetUrl: "https://kenney.nl/content/3-assets/9-pixel-platformer/characters.png",
+    source: "file",
+    path: "assets/spritesheets/external/kenney/characters.png",
     license: "CC0",
     attribution: "Kenney.nl",
     frameWidth: 24,

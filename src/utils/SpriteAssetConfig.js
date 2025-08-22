@@ -5,8 +5,9 @@
 class SpriteAssetConfig {
     constructor(config) {
         this.key = config.key;
-        this.source = config.source || 'external'; // 'external', 'procedural', 'hybrid'
+        this.source = config.source || 'external'; // 'external', 'procedural', 'hybrid', 'file'
         this.assetUrl = config.assetUrl;
+        this.path = config.path; // Local file path for 'file' source type
         this.license = config.license || 'Unknown';
         this.attribution = config.attribution || 'Unknown Author';
         
@@ -60,6 +61,10 @@ class SpriteAssetConfig {
             errors.push('Asset URL is required for external sources');
         }
 
+        if (this.source === 'file' && !this.path) {
+            errors.push('Local file path is required for file sources');
+        }
+
         // Frame configuration validation
         if (this.frameConfig.width <= 0 || this.frameConfig.height <= 0) {
             errors.push('Frame dimensions must be positive');
@@ -90,6 +95,28 @@ class SpriteAssetConfig {
             valid: errors.length === 0,
             errors
         };
+    }
+
+    /**
+     * Get the resource URL or path for loading the asset
+     * @returns {string} URL for external sources, path for file sources
+     */
+    getResourceLocation() {
+        if (this.source === 'file' && this.path) {
+            return this.path;
+        }
+        if (this.source === 'external' && this.assetUrl) {
+            return this.assetUrl;
+        }
+        return null;
+    }
+
+    /**
+     * Check if this configuration has a valid resource location
+     * @returns {boolean} True if resource location is available
+     */
+    hasValidResourceLocation() {
+        return this.getResourceLocation() !== null;
     }
 
     /**
@@ -181,6 +208,7 @@ class SpriteAssetConfig {
             key: this.key,
             source: this.source,
             assetUrl: this.assetUrl,
+            path: this.path,
             license: this.license,
             attribution: this.attribution,
             frameWidth: this.frameConfig.width,
@@ -205,6 +233,7 @@ class SpriteAssetConfig {
             key: this.key,
             source: this.source,
             assetUrl: this.assetUrl,
+            path: this.path,
             license: this.license,
             attribution: this.attribution,
             frameConfig: { ...this.frameConfig },
@@ -225,6 +254,7 @@ class SpriteAssetConfig {
             key: json.key,
             source: json.source,
             assetUrl: json.assetUrl,
+            path: json.path,
             license: json.license,
             attribution: json.attribution,
             frameWidth: json.frameConfig?.width,

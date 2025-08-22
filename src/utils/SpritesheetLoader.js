@@ -38,6 +38,9 @@ class SpritesheetLoader {
         this.maxConcurrentLoads = PERFORMANCE_SETTINGS.maxConcurrentLoads;
         this.loadTimeout = PERFORMANCE_SETTINGS.loadTimeout;
         this.retryAttempts = PERFORMANCE_SETTINGS.retryAttempts;
+        
+        // Legacy compatibility - store registered configurations
+        this.registeredConfigs = new Map();
     }
 
     /**
@@ -743,6 +746,166 @@ class SpritesheetLoader {
             loadSecondary: false,
             enableFallback: true
         });
+    }
+
+    // Legacy compatibility methods for BootScene integration
+    
+    /**
+     * Register a spritesheet configuration (compatibility method for BootScene)
+     * @param {Object} config - Legacy configuration format from BootScene
+     * @returns {SpriteAssetConfig} Created sprite asset configuration
+     */
+    registerConfiguration(config) {
+        try {
+            // Validate legacy configuration format
+            const validation = this.validateLegacyConfig(config);
+            if (!validation.valid) {
+                throw new Error(`Invalid legacy configuration: ${validation.errors.join(', ')}`);
+            }
+
+            // Convert legacy format to SpriteAssetConfig format
+            const spriteConfig = new SpriteAssetConfig({
+                key: config.key,
+                source: config.source || 'procedural',
+                frameWidth: config.frameWidth,
+                frameHeight: config.frameHeight,
+                frameCount: config.frameCount,
+                framesPerRow: config.framesPerRow || config.frameCount,
+                spacing: config.spacing || 0,
+                margin: config.margin || 0,
+                fallback: config.fallback || 'procedural',
+                characterMappings: this.generateDefaultCharacterMappings(config)
+            });
+
+            // Store configuration for later loading
+            this.registeredConfigs.set(config.key, spriteConfig);
+            
+            console.log(`Registered legacy configuration: ${config.key}`);
+            return spriteConfig;
+        } catch (error) {
+            console.error(`Failed to register configuration ${config.key}:`, error);
+            throw error;
+        }
+    }
+
+    /**
+     * Load all registered configurations (compatibility method for BootScene)
+     * @returns {Promise<Array>} Loading results in legacy format
+     */
+    async loadAll() {
+        try {
+            if (!this.registeredConfigs || this.registeredConfigs.size === 0) {
+                console.warn('No configurations registered, using default sprite configs');
+                return this.loadAllSprites();
+            }
+
+            const configArray = Array.from(this.registeredConfigs.values());
+            const results = [];
+
+            console.log(`Loading ${configArray.length} registered configurations...`);
+            
+            for (const config of configArray) {
+                try {
+                    const result = await this.loadSpriteAsset(config);
+                    results.push({ 
+                        status: 'fulfilled', 
+                        value: result,
+                        config: config.key
+                    });
+                    console.log(`✓ Successfully loaded: ${config.key}`);
+                } catch (error) {
+                    console.warn(`✗ Failed to load ${config.key}:`, error.message);
+                    results.push({ 
+                        status: 'rejected', 
+                        reason: error,
+                        config: config.key
+                    });
+                }
+            }
+
+            return results;
+        } catch (error) {
+            console.error('Failed to load registered configurations:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Check if a specific configuration is loaded
+     * @param {string} key - Configuration key
+     * @returns {boolean} True if loaded
+     */
+    isLoaded(key) {
+        return this.loadedSpritesheets.has(key);
+    }
+
+    /**
+     * Get configuration for a specific key
+     * @param {string} key - Configuration key
+     * @returns {Object|null} Configuration or null if not found
+     */
+    getConfiguration(key) {
+        const spritesheet = this.loadedSpritesheets.get(key);
+        if (spritesheet && spritesheet.config) {
+            return {
+                key: spritesheet.config.key,
+                frameWidth: spritesheet.config.frameConfig.width,
+                frameHeight: spritesheet.config.frameConfig.height,
+                frameCount: spritesheet.config.frameConfig.count
+            };
+        }
+        return null;
+    }
+
+    /**
+     * Validate legacy configuration format from BootScene
+     * @param {Object} config - Configuration to validate
+     * @returns {Object} Validation result
+     */
+    validateLegacyConfig(config) {
+        const errors = [];
+        
+        if (!config.key) errors.push('Missing required field: key');
+        if (!config.frameWidth || config.frameWidth <= 0) errors.push('Missing or invalid frameWidth');
+        if (!config.frameHeight || config.frameHeight <= 0) errors.push('Missing or invalid frameHeight');
+        if (!config.frameCount || config.frameCount <= 0) errors.push('Missing or invalid frameCount');
+        
+        return {
+            valid: errors.length === 0,
+            errors
+        };
+    }
+
+    /**
+     * Generate default character mappings for legacy configurations
+     * @param {Object} config - Legacy configuration
+     * @returns {Array} Character mappings
+     */
+    generateDefaultCharacterMappings(config) {
+        const mappings = [];
+        const frameCount = config.frameCount || 5;
+        
+        const defaultSkins = [
+            { id: 'circle_enhanced', name: 'Circle', type: 'geometric' },
+            { id: 'square_enhanced', name: 'Square', type: 'geometric' },
+            { id: 'triangle_enhanced', name: 'Triangle', type: 'geometric' },
+            { id: 'diamond_enhanced', name: 'Diamond', type: 'geometric' },
+            { id: 'star', name: 'Star', type: 'geometric' }
+        ];
+        
+        for (let i = 0; i < Math.min(frameCount, defaultSkins.length); i++) {
+            const skin = defaultSkins[i];
+            mappings.push({
+                frame: i,
+                skinId: skin.id,
+                name: skin.name,
+                type: skin.type,
+                unlockRequirement: { type: 'score', value: i * 100 },
+                description: `${skin.name} character`
+            });
+        }
+        
+        return mappings;
     }
 }
 

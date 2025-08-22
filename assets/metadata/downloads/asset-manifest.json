@@ -1,0 +1,68 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2025-08-22T08:23:41.457Z",
+  "migration": {
+    "totalAssets": 2,
+    "successfulDownloads": 2,
+    "failedDownloads": 0,
+    "placeholderGenerated": 2
+  },
+  "assets": [
+    {
+      "key": "roguelike-characters",
+      "originalUrl": "https://kenney.nl/content/3-assets/45-roguelike-characters/roguelike-characters.png",
+      "localPath": "assets/spritesheets/external/kenney/roguelike-characters.png",
+      "filename": "roguelike-characters.png",
+      "source": "kenney",
+      "fileSize": 43959,
+      "checksum": "placeholder-generated",
+      "downloadedAt": "2025-08-22T08:23:41.457Z",
+      "metadata": {
+        "originalDomain": "kenney.nl",
+        "originalPath": "/content/3-assets/45-roguelike-characters/roguelike-characters.png",
+        "fileExtension": ".png"
+      }
+    },
+    {
+      "key": "characters",
+      "originalUrl": "https://kenney.nl/content/3-assets/9-pixel-platformer/characters.png",
+      "localPath": "assets/spritesheets/external/kenney/characters.png",
+      "filename": "characters.png",
+      "source": "kenney",
+      "fileSize": 13916,
+      "checksum": "placeholder-generated",
+      "downloadedAt": "2025-08-22T08:23:41.457Z",
+      "metadata": {
+        "originalDomain": "kenney.nl",
+        "originalPath": "/content/3-assets/9-pixel-platformer/characters.png",
+        "fileExtension": ".png"
+      }
+    }
+  ],
+  "downloadLog": [
+    {
+      "type": "placeholder_created",
+      "asset": "roguelike-characters.png",
+      "size": 43959,
+      "method": "generated"
+    },
+    {
+      "type": "placeholder_created",
+      "asset": "characters.png",
+      "size": 13916,
+      "method": "generated"
+    }
+  ],
+  "errors": [
+    {
+      "type": "original_url_unavailable",
+      "asset": "roguelike-characters.png",
+      "error": "HTTP 404: Not Found - Replaced with generated placeholder"
+    },
+    {
+      "type": "original_url_unavailable",
+      "asset": "characters.png",
+      "error": "HTTP 404: Not Found - Replaced with generated placeholder"
+    }
+  ]
+}

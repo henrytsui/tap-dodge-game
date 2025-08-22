@@ -7,7 +7,9 @@
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node validate-sprite-system.js",
-    "validate": "node validate-sprite-system.js"
+    "validate": "node validate-sprite-system.js",
+    "download-assets": "node scripts/download-assets.js",
+    "migrate-assets": "node scripts/download-assets.js"
   },
   "keywords": [
     "game",
