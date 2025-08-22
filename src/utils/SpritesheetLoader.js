@@ -91,7 +91,8 @@ class SpritesheetLoader {
                     batch.map(config => this.loadSpriteAsset(config))
                 );
 
-                batchResults.forEach((result, index) => {
+                for (let index = 0; index < batchResults.length; index++) {
+                    const result = batchResults[index];
                     const config = batch[index];
                     
                     if (result.status === 'fulfilled') {
@@ -120,7 +121,7 @@ class SpritesheetLoader {
                             }
                         }
                     }
-                });
+                }
             }
 
             results.totalLoaded = results.success.length + results.fallbacks.length;

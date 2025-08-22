@@ -93,7 +93,7 @@ class SpriteFrameExtractor {
         const processedFrames = [];
         
         for (let i = 0; i < frames.length; i++) {
-            const processedFrame = await this.processingleFrame(
+            const processedFrame = await this.processSingleFrame(
                 frames[i], 
                 targetSize, 
                 enhanceQuality, 
@@ -115,7 +115,7 @@ class SpriteFrameExtractor {
      * @param {boolean} addEffects - Whether to add visual effects
      * @returns {Promise<Object>} Processed frame data
      */
-    async processingleFrame(frameDataUrl, targetSize, enhanceQuality, normalizeSize, addEffects) {
+    async processSingleFrame(frameDataUrl, targetSize, enhanceQuality, normalizeSize, addEffects) {
         return new Promise((resolve, reject) => {
             const img = new Image();
             

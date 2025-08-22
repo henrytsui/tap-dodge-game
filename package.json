@@ -1,0 +1,24 @@
+{
+  "name": "tap-dodge-game",
+  "version": "1.0.0",
+  "description": "A hyper-casual mobile game with sprite-based characters",
+  "type": "module",
+  "main": "game.js",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node validate-sprite-system.js",
+    "validate": "node validate-sprite-system.js"
+  },
+  "keywords": [
+    "game",
+    "mobile",
+    "sprites",
+    "html5",
+    "javascript"
+  ],
+  "author": "Tap & Dodge Game Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
