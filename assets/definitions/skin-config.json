@@ -1,0 +1,289 @@
+{
+  "spritesheets": {
+    "characters": {
+      "key": "characters",
+      "source": "procedural",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 5,
+      "framesPerRow": 5,
+      "spacing": 0,
+      "margin": 0,
+      "fallback": "procedural"
+    },
+    "basic-characters": {
+      "key": "basic-characters",
+      "source": "file",
+      "path": "assets/spritesheets/characters/basic-characters.svg",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 6,
+      "framesPerRow": 6,
+      "spacing": 0,
+      "margin": 0,
+      "fallback": "characters",
+      "metadata": "assets/metadata/basic-characters.json"
+    },
+    "premium-characters": {
+      "key": "premium-characters",
+      "source": "file",
+      "path": "assets/spritesheets/premium-characters.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 8,
+      "framesPerRow": 4,
+      "spacing": 2,
+      "margin": 4,
+      "fallback": "basic-characters"
+    }
+  },
+  "skins": [
+    {
+      "id": "circle",
+      "name": "Circle",
+      "unlocked": true,
+      "spritesheet": "characters",
+      "frame": 0,
+      "animationFrames": [0],
+      "unlockRequirement": { "type": "default", "value": 0 },
+      "visual": {
+        "primaryColor": "#ffffff",
+        "secondaryColor": "#cccccc",
+        "glowEffect": false,
+        "trailEffect": false
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.03, "duration": 2500 },
+        "movement": { "scaleAmount": 0.15, "rotationAmount": 0.05 },
+        "impact": { "flashColor": "0xffffff", "scaleAmount": 0.2 },
+        "unlock": { "glowColor": "0xffffff", "particleCount": 15 }
+      },
+      "description": "Classic circular character - simple and reliable"
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "unlocked": false,
+      "spritesheet": "characters",
+      "frame": 1,
+      "animationFrames": [1],
+      "unlockRequirement": { "type": "score", "value": 10 },
+      "visual": {
+        "primaryColor": "#00ff00",
+        "secondaryColor": "#00aa00",
+        "glowEffect": false,
+        "trailEffect": false
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.02, "duration": 2000 },
+        "movement": { "scaleAmount": 0.25, "rotationAmount": 0.1 },
+        "impact": { "flashColor": "0x00ff00", "scaleAmount": 0.3 },
+        "unlock": { "glowColor": "0x00ff00", "particleCount": 20 }
+      },
+      "description": "Sturdy square shape - built for stability"
+    },
+    {
+      "id": "triangle",
+      "name": "Triangle",
+      "unlocked": false,
+      "spritesheet": "characters",
+      "frame": 2,
+      "animationFrames": [2],
+      "unlockRequirement": { "type": "score", "value": 25 },
+      "visual": {
+        "primaryColor": "#0080ff",
+        "secondaryColor": "#0040aa",
+        "glowEffect": false,
+        "trailEffect": true
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.04, "duration": 1800, "floatAmount": 8 },
+        "movement": { "scaleAmount": 0.2, "rotationAmount": 0.15 },
+        "impact": { "flashColor": "0x0080ff", "scaleAmount": 0.35 },
+        "unlock": { "glowColor": "0x0080ff", "particleCount": 25 }
+      },
+      "description": "Sharp triangle design - cuts through challenges"
+    },
+    {
+      "id": "diamond",
+      "name": "Diamond",
+      "unlocked": false,
+      "spritesheet": "characters",
+      "frame": 3,
+      "animationFrames": [3],
+      "unlockRequirement": { "type": "score", "value": 50 },
+      "visual": {
+        "primaryColor": "#ff80ff",
+        "secondaryColor": "#aa00aa",
+        "glowEffect": true,
+        "trailEffect": true
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.06, "duration": 1500, "floatAmount": 10 },
+        "movement": { "scaleAmount": 0.3, "rotationAmount": 0.2 },
+        "impact": { "flashColor": "0xff80ff", "scaleAmount": 0.4 },
+        "unlock": { "glowColor": "0xff80ff", "particleCount": 30 }
+      },
+      "description": "Precious diamond form - rare and brilliant"
+    },
+    {
+      "id": "chameleon",
+      "name": "Chameleon",
+      "unlocked": false,
+      "spritesheet": "characters",
+      "frame": 4,
+      "animationFrames": [4],
+      "unlockRequirement": { "type": "score", "value": 100 },
+      "visual": {
+        "primaryColor": "#00ff00",
+        "secondaryColor": "#008800",
+        "glowEffect": true,
+        "trailEffect": true,
+        "specialEffect": "color-shift"
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.05, "duration": 2200, "floatAmount": 6 },
+        "movement": { "scaleAmount": 0.25, "rotationAmount": 0.12 },
+        "impact": { "flashColor": "0x00ff00", "scaleAmount": 0.45 },
+        "unlock": { "glowColor": "0x00ff00", "particleCount": 40, "rotationAmount": 9.42 }
+      },
+      "description": "Master chameleon - adapts to any situation"
+    },
+    {
+      "id": "knight",
+      "name": "Knight",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 0,
+      "animationFrames": [0],
+      "unlockRequirement": { "type": "score", "value": 75 },
+      "visual": {
+        "primaryColor": "#C0C0C0",
+        "secondaryColor": "#808080",
+        "glowEffect": true,
+        "trailEffect": false
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.04, "duration": 2200 },
+        "movement": { "scaleAmount": 0.2, "rotationAmount": 0.08 },
+        "impact": { "flashColor": "0xC0C0C0", "scaleAmount": 0.25 },
+        "unlock": { "glowColor": "0xFFD700", "particleCount": 20 }
+      },
+      "description": "Armored knight - strength and honor combined"
+    },
+    {
+      "id": "wizard",
+      "name": "Wizard",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 1,
+      "animationFrames": [1],
+      "unlockRequirement": { "type": "score", "value": 150 },
+      "visual": {
+        "primaryColor": "#4B0082",
+        "secondaryColor": "#9370DB",
+        "glowEffect": true,
+        "trailEffect": true,
+        "specialEffect": "magic-sparkles"
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.05, "duration": 1800, "floatAmount": 12 },
+        "movement": { "scaleAmount": 0.3, "rotationAmount": 0.15 },
+        "impact": { "flashColor": "0x4B0082", "scaleAmount": 0.4 },
+        "unlock": { "glowColor": "0xFFA500", "particleCount": 35, "rotationAmount": 6.28 }
+      },
+      "description": "Mystical wizard - master of magical arts"
+    },
+    {
+      "id": "archer",
+      "name": "Archer",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 2,
+      "animationFrames": [2],
+      "unlockRequirement": { "type": "score", "value": 200 },
+      "visual": {
+        "primaryColor": "#228B22",
+        "secondaryColor": "#32CD32",
+        "glowEffect": false,
+        "trailEffect": true
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.03, "duration": 2000 },
+        "movement": { "scaleAmount": 0.25, "rotationAmount": 0.12 },
+        "impact": { "flashColor": "0x228B22", "scaleAmount": 0.3 },
+        "unlock": { "glowColor": "0x228B22", "particleCount": 25 }
+      },
+      "description": "Skilled archer - precision and agility"
+    },
+    {
+      "id": "robot",
+      "name": "Robot",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 3,
+      "animationFrames": [3],
+      "unlockRequirement": { "type": "score", "value": 300 },
+      "visual": {
+        "primaryColor": "#708090",
+        "secondaryColor": "#2F4F4F",
+        "glowEffect": true,
+        "trailEffect": true,
+        "specialEffect": "electric-aura"
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.02, "duration": 1500 },
+        "movement": { "scaleAmount": 0.2, "rotationAmount": 0.05 },
+        "impact": { "flashColor": "0x00FFFF", "scaleAmount": 0.35 },
+        "unlock": { "glowColor": "0x00FFFF", "particleCount": 30 }
+      },
+      "description": "Advanced robot - technology and efficiency"
+    },
+    {
+      "id": "ninja",
+      "name": "Ninja",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 4,
+      "animationFrames": [4],
+      "unlockRequirement": { "type": "score", "value": 400 },
+      "visual": {
+        "primaryColor": "#2F2F2F",
+        "secondaryColor": "#000000",
+        "glowEffect": false,
+        "trailEffect": true,
+        "specialEffect": "shadow-trail"
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.04, "duration": 1200 },
+        "movement": { "scaleAmount": 0.35, "rotationAmount": 0.2 },
+        "impact": { "flashColor": "0xFF0000", "scaleAmount": 0.5 },
+        "unlock": { "glowColor": "0xFF0000", "particleCount": 40 }
+      },
+      "description": "Stealth ninja - speed and shadows"
+    },
+    {
+      "id": "mage",
+      "name": "Mage",
+      "unlocked": false,
+      "spritesheet": "basic-characters",
+      "frame": 5,
+      "animationFrames": [5],
+      "unlockRequirement": { "type": "score", "value": 500 },
+      "visual": {
+        "primaryColor": "#8B008B",
+        "secondaryColor": "#FF69B4",
+        "glowEffect": true,
+        "trailEffect": true,
+        "specialEffect": "rainbow-aura"
+      },
+      "animations": {
+        "idle": { "scaleAmount": 0.06, "duration": 1800, "floatAmount": 15 },
+        "movement": { "scaleAmount": 0.4, "rotationAmount": 0.25 },
+        "impact": { "flashColor": "0x8B008B", "scaleAmount": 0.6 },
+        "unlock": { "glowColor": "0xFFFF00", "particleCount": 50, "rotationAmount": 12.56 }
+      },
+      "description": "Powerful mage - master of elemental forces"
+    }
+  ]
+}

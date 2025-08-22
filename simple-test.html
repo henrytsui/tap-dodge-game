@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Phaser Test</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+        }
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <script>
+        // Simple boot scene
+        class BootScene extends Phaser.Scene {
+            create() {
+                console.log('BootScene created');
+                this.scene.start('GameScene');
+            }
+        }
+
+        // Simple game scene
+        class GameScene extends Phaser.Scene {
+            create() {
+                console.log('GameScene created');
+                
+                // Create a simple white circle in the center
+                const graphics = this.add.graphics();
+                graphics.fillStyle(0xffffff, 1);
+                graphics.fillCircle(0, 0, 20);
+                
+                // Position it in the center
+                graphics.x = this.scale.width / 2;
+                graphics.y = this.scale.height / 2;
+                
+                console.log('Circle drawn at', graphics.x, graphics.y);
+            }
+        }
+
+        const config = {
+            type: Phaser.AUTO,
+            width: window.innerWidth,
+            height: window.innerHeight,
+            parent: 'game-container',
+            scene: [BootScene, GameScene],
+            backgroundColor: 0x000000
+        };
+
+        const game = new Phaser.Game(config);
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            game.scale.resize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

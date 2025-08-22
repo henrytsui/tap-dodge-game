@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sprite Assets Test - Tap & Dodge</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .test-section {
+            background: white;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-results {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .info { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .sprite-display {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .sprite-frame {
+            border: 2px solid #ddd;
+            padding: 5px;
+            background: white;
+            text-align: center;
+            min-width: 80px;
+            min-height: 80px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #6c757d; cursor: not-allowed; }
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        .stats-table th, .stats-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .stats-table th { background-color: #f2f2f2; }
+        pre { background-color: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🎮 Sprite Assets Test - Tap & Dodge Game</h1>
+    
+    <div class="test-section">
+        <h2>🔧 Test Controls</h2>
+        <button onclick="runAssetLoaderTests()">Test AssetLoader</button>
+        <button onclick="runValidationTests()">Test ValidationController</button>
+        <button onclick="runSpritesheetLoaderTests()">Test SpritesheetLoader</button>
+        <button onclick="runIntegrationTests()">Run Integration Tests</button>
+        <button onclick="clearAllTests()">Clear Results</button>
+    </div>
+
+    <div class="test-section">
+        <h2>📊 Test Results</h2>
+        <div id="test-results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>🖼️ Sprite Preview</h2>
+        <div id="sprite-preview"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>📈 Statistics</h2>
+        <div id="statistics"></div>
+    </div>
+
+    <script type="module">
+        // Import the modules we want to test
+        import AssetLoader from './src/utils/AssetLoader.js';
+        import ValidationController from './src/utils/ValidationController.js';
+        import SpritesheetLoader from './src/utils/SpritesheetLoader.js';
+
+        // Global variables for testing
+        let testResults = [];
+        let assetLoader, validator, spritesheetLoader;
+        let mockScene;
+
+        // Mock Phaser scene for testing
+        function createMockScene() {
+            return {
+                textures: {
+                    addImage: (key, data) => {
+                        console.log(`Mock: Added image texture ${key}`);
+                        return { key, data };
+                    },
+                    addCanvas: (key, canvas) => {
+                        console.log(`Mock: Added canvas texture ${key}`, canvas.width + 'x' + canvas.height);
+                        return { key, canvas };
+                    },
+                    get: (key) => {
+                        return {
+                            source: [{ width: 384, height: 64 }]
+                        };
+                    }
+                },
+                load: {
+                    image: (key, path) => {
+                        console.log(`Mock: Loading image ${key} from ${path}`);
+                    },
+                    spritesheet: (key, texture, config) => {
+                        console.log(`Mock: Creating spritesheet ${key}`, config);
+                    },
+                    once: (event, callback) => {
+                        console.log(`Mock: Registered ${event} handler`);
+                        if (event === 'complete') {
+                            setTimeout(callback, 100); // Simulate async loading
+                        }
+                    },
+                    start: () => {
+                        console.log('Mock: Started loading');
+                    }
+                }
+            };
+        }
+
+        // Initialize test environment
+        function initializeTests() {
+            mockScene = createMockScene();
+            assetLoader = new AssetLoader(mockScene);
+            validator = new ValidationController();
+            spritesheetLoader = new SpritesheetLoader(mockScene);
+            
+            addTestResult('info', 'Test environment initialized successfully');
+        }
+
+        // Asset loader tests
+        window.runAssetLoaderTests = async function() {
+            addTestResult('info', 'Starting AssetLoader tests...');
+            
+            try {
+                // Test SVG asset loading
+                const svgConfig = {
+                    key: 'test-svg',
+                    path: 'assets/spritesheets/characters/basic-characters.svg',
+                    frameWidth: 64,
+                    frameHeight: 64,
+                    frameCount: 6
+                };
+
+                const result = await assetLoader.loadSpriteAsset(svgConfig);
+                
+                if (result.success) {
+                    addTestResult('success', `✓ SVG asset loaded successfully: ${result.config.key}`);
+                    addTestResult('info', `Source: ${result.source}, Load time: ${result.loadTime.toFixed(2)}ms`);
+                } else {
+                    addTestResult('error', `✗ SVG asset loading failed`);
+                }
+
+                // Test statistics
+                const stats = assetLoader.getStatistics();
+                addTestResult('info', `AssetLoader Stats: ${stats.loadedAssets} loaded, ${stats.failedAssets} failed, ${(stats.successRate * 100).toFixed(1)}% success rate`);
+
+            } catch (error) {
+                addTestResult('error', `AssetLoader test failed: ${error.message}`);
+            }
+        };
+
+        // Validation controller tests
+        window.runValidationTests = async function() {
+            addTestResult('info', 'Starting ValidationController tests...');
+            
+            try {
+                // Create a test asset
+                const canvas = document.createElement('canvas');
+                canvas.width = 384;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const testAsset = {
+                    canvas: canvas,
+                    dimensions: { width: 384, height: 64 },
+                    format: 'canvas'
+                };
+
+                const testConfig = {
+                    key: 'test-validation',
+                    path: 'test.png',
+                    frameWidth: 64,
+                    frameHeight: 64,
+                    frameCount: 6
+                };
+
+                const validation = await validator.validateAsset(testAsset, testConfig);
+                
+                if (validation.valid) {
+                    addTestResult('success', `✓ Asset validation passed with score: ${validation.scorePercentage.toFixed(1)}%`);
+                } else {
+                    addTestResult('warning', `⚠ Asset validation failed: ${validation.errors.map(e => e.message).join(', ')}`);
+                }
+
+                if (validation.warnings.length > 0) {
+                    addTestResult('warning', `Warnings: ${validation.warnings.map(w => w.message).join(', ')}`);
+                }
+
+                // Display validation stats
+                const stats = validator.getValidationStatistics();
+                addTestResult('info', `Validation Stats: ${stats.totalValidations} total, ${stats.successRate.toFixed(1)}% success, avg time: ${stats.averageValidationTime.toFixed(2)}ms`);
+
+            } catch (error) {
+                addTestResult('error', `Validation test failed: ${error.message}`);
+            }
+        };
+
+        // Spritesheet loader tests
+        window.runSpritesheetLoaderTests = async function() {
+            addTestResult('info', 'Starting SpritesheetLoader tests...');
+            
+            try {
+                // Register test configurations
+                spritesheetLoader.registerConfiguration({
+                    key: 'test-basic',
+                    source: 'file',
+                    path: 'assets/spritesheets/characters/basic-characters.svg',
+                    frameWidth: 64,
+                    frameHeight: 64,
+                    frameCount: 6,
+                    framesPerRow: 6,
+                    fallback: 'procedural'
+                });
+
+                spritesheetLoader.registerConfiguration({
+                    key: 'test-procedural',
+                    source: 'procedural',
+                    frameWidth: 64,
+                    frameHeight: 64,
+                    frameCount: 5,
+                    framesPerRow: 5,
+                    fallback: 'procedural'
+                });
+
+                // Load all spritesheets
+                const results = await spritesheetLoader.loadAll();
+                
+                results.forEach((result, index) => {
+                    const configs = Array.from(spritesheetLoader.configurations.values());
+                    const config = configs[index];
+                    
+                    if (result.status === 'fulfilled') {
+                        addTestResult('success', `✓ Spritesheet loaded: ${config.key}`);
+                    } else {
+                        addTestResult('error', `✗ Spritesheet failed: ${config.key} - ${result.reason}`);
+                    }
+                });
+
+                // Display comprehensive stats
+                const report = spritesheetLoader.getLoadingReport();
+                addTestResult('info', `Loading Report: ${report.spritesheetStats.successful}/${report.spritesheetStats.attempted} successful, ${report.spritesheetStats.fallbackRate.toFixed(1)}% fallback rate`);
+
+                // Display loaded spritesheets
+                displayLoadedSpritesheets(report.loadedSpritesheets);
+
+            } catch (error) {
+                addTestResult('error', `SpritesheetLoader test failed: ${error.message}`);
+            }
+        };
+
+        // Integration tests
+        window.runIntegrationTests = async function() {
+            addTestResult('info', 'Running integration tests...');
+            
+            try {
+                // Test the complete asset loading pipeline
+                await runAssetLoaderTests();
+                await runValidationTests();
+                await runSpritesheetLoaderTests();
+                
+                addTestResult('success', '✓ All integration tests completed');
+                
+                // Display comprehensive statistics
+                displayComprehensiveStats();
+
+            } catch (error) {
+                addTestResult('error', `Integration test failed: ${error.message}`);
+            }
+        };
+
+        // Clear all tests
+        window.clearAllTests = function() {
+            testResults = [];
+            document.getElementById('test-results').innerHTML = '';
+            document.getElementById('sprite-preview').innerHTML = '';
+            document.getElementById('statistics').innerHTML = '';
+            addTestResult('info', 'Test results cleared');
+        };
+
+        // Utility functions
+        function addTestResult(type, message) {
+            const timestamp = new Date().toLocaleTimeString();
+            testResults.push({ type, message, timestamp });
+            
+            const resultsDiv = document.getElementById('test-results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-results ${type}`;
+            resultDiv.innerHTML = `<strong>${timestamp}</strong>: ${message}`;
+            resultsDiv.appendChild(resultDiv);
+            resultsDiv.scrollTop = resultsDiv.scrollHeight;
+        }
+
+        function displayLoadedSpritesheets(spritesheets) {
+            const previewDiv = document.getElementById('sprite-preview');
+            previewDiv.innerHTML = '<h3>Loaded Spritesheets</h3>';
+            
+            spritesheets.forEach(sheet => {
+                const sheetDiv = document.createElement('div');
+                sheetDiv.innerHTML = `
+                    <h4>${sheet.key}</h4>
+                    <p>Source: ${sheet.source} | Load Time: ${sheet.loadTime.toFixed(2)}ms | Validated: ${sheet.validated ? '✓' : '✗'}</p>
+                `;
+                previewDiv.appendChild(sheetDiv);
+            });
+        }
+
+        function displayComprehensiveStats() {
+            const statsDiv = document.getElementById('statistics');
+            
+            if (spritesheetLoader) {
+                const report = spritesheetLoader.getLoadingReport();
+                
+                statsDiv.innerHTML = `
+                    <h3>Comprehensive Statistics</h3>
+                    <table class="stats-table">
+                        <tr><th>Metric</th><th>Value</th></tr>
+                        <tr><td>Spritesheets Attempted</td><td>${report.spritesheetStats.attempted}</td></tr>
+                        <tr><td>Spritesheets Successful</td><td>${report.spritesheetStats.successful}</td></tr>
+                        <tr><td>Success Rate</td><td>${report.spritesheetStats.successRate.toFixed(1)}%</td></tr>
+                        <tr><td>Fallback Rate</td><td>${report.spritesheetStats.fallbackRate.toFixed(1)}%</td></tr>
+                        <tr><td>Total Validations</td><td>${report.validationStats.totalValidations}</td></tr>
+                        <tr><td>Validation Success Rate</td><td>${report.validationStats.successRate.toFixed(1)}%</td></tr>
+                        <tr><td>Assets in Cache</td><td>${report.assetLoaderStats.loadedAssets}</td></tr>
+                    </table>
+                    
+                    <h4>Test Results Summary</h4>
+                    <p>Total Test Messages: ${testResults.length}</p>
+                    <p>Success: ${testResults.filter(r => r.type === 'success').length}</p>
+                    <p>Errors: ${testResults.filter(r => r.type === 'error').length}</p>
+                    <p>Warnings: ${testResults.filter(r => r.type === 'warning').length}</p>
+                `;
+            }
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', initializeTests);
+    </script>
+</body>
+</html>

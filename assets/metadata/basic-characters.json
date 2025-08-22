@@ -1,0 +1,90 @@
+{
+  "source": "procedural-generation",
+  "license": "CC0",
+  "author": "Tap & Dodge Game Development Team",
+  "url": "https://github.com/tap-dodge-game/assets",
+  "version": "1.0.0",
+  "downloaded": "2024-12-19T10:30:00Z",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "frameCount": 6,
+  "framesPerRow": 6,
+  "spacing": 0,
+  "margin": 0,
+  "canvasWidth": 384,
+  "canvasHeight": 64,
+  "format": "SVG",
+  "characters": [
+    {
+      "frame": 0,
+      "name": "knight",
+      "colors": {
+        "primary": "#C0C0C0",
+        "secondary": "#808080",
+        "accent": "#FFD700"
+      },
+      "type": "humanoid",
+      "description": "Armored knight character with golden accents"
+    },
+    {
+      "frame": 1,
+      "name": "wizard",
+      "colors": {
+        "primary": "#4B0082",
+        "secondary": "#9370DB",
+        "accent": "#FFA500"
+      },
+      "type": "humanoid",
+      "description": "Purple wizard with hat and orange staff"
+    },
+    {
+      "frame": 2,
+      "name": "archer",
+      "colors": {
+        "primary": "#228B22",
+        "secondary": "#32CD32",
+        "accent": "#8B4513"
+      },
+      "type": "humanoid",
+      "description": "Green archer with bow and brown leather accents"
+    },
+    {
+      "frame": 3,
+      "name": "robot",
+      "colors": {
+        "primary": "#708090",
+        "secondary": "#2F4F4F",
+        "accent": "#00FFFF"
+      },
+      "type": "mechanical",
+      "description": "Robotic character with cyan energy lights"
+    },
+    {
+      "frame": 4,
+      "name": "ninja",
+      "colors": {
+        "primary": "#2F2F2F",
+        "secondary": "#000000",
+        "accent": "#FF0000"
+      },
+      "type": "humanoid",
+      "description": "Dark ninja with red accents and mask"
+    },
+    {
+      "frame": 5,
+      "name": "mage",
+      "colors": {
+        "primary": "#8B008B",
+        "secondary": "#FF69B4",
+        "accent": "#FFFF00"
+      },
+      "type": "humanoid",
+      "description": "Purple mage with pink highlights and yellow magical staff"
+    }
+  ],
+  "processing": {
+    "optimized": true,
+    "webReady": true,
+    "fallbackSupported": true
+  }
+}

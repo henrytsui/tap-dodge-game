@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Game Scene</title>
+</head>
+<body>
+    <script type="module">
+        // Test if the file can be imported without syntax errors
+        try {
+            import('/home/seerdev/ht/projects/tap-dodge-game/src/scenes/GameScene.js').then(() => {
+                console.log('GameScene imported successfully');
+            }).catch(err => {
+                console.error('Error importing GameScene:', err);
+            });
+        } catch (err) {
+            console.error('Syntax error in GameScene:', err);
+        }
+    </script>
+</body>
+</html>

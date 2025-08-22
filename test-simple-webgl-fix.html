@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple WebGL Fix Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        #gameContainer {
+            width: 800px;
+            height: 600px;
+            margin: 20px auto;
+            border: 2px solid #4CAF50;
+            background-color: #000;
+        }
+        
+        .log {
+            background-color: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .warning { color: #ff9800; }
+    </style>
+</head>
+<body>
+    <h1>🎮 Simple WebGL Texture Fix Test</h1>
+    <p>This test loads the game with WebGL texture fixes applied.</p>
+    
+    <div id="gameContainer"></div>
+    
+    <div class="log" id="console-log">Initializing test...\n</div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+    <script type="module">
+        import BootScene from './src/scenes/BootScene.js';
+        import GameScene from './src/scenes/GameScene.js';
+
+        // Capture console logs
+        const originalConsoleLog = console.log;
+        const originalConsoleError = console.error;
+        const originalConsoleWarn = console.warn;
+        
+        const logElement = document.getElementById('console-log');
+        
+        function appendLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'warn' ? 'warning' : 'success';
+            logElement.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+        
+        console.log = function(...args) {
+            originalConsoleLog.apply(console, args);
+            appendLog(args.join(' '), 'info');
+        };
+        
+        console.error = function(...args) {
+            originalConsoleError.apply(console, args);
+            appendLog(args.join(' '), 'error');
+        };
+        
+        console.warn = function(...args) {
+            originalConsoleWarn.apply(console, args);
+            appendLog(args.join(' '), 'warn');
+        };
+
+        // Monitor for specific WebGL errors
+        window.addEventListener('error', (event) => {
+            if (event.message.includes('texImage2D')) {
+                appendLog(`🚨 WebGL texImage2D Error: ${event.message}`, 'error');
+                appendLog('The WebGL texture fix may not be working correctly!', 'error');
+            } else if (event.message.includes('WebGL')) {
+                appendLog(`⚠ WebGL Warning: ${event.message}`, 'warn');
+            }
+        });
+
+        // Game configuration
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'gameContainer',
+            backgroundColor: '#000033',
+            scene: [BootScene, GameScene],
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 0 },
+                    debug: false
+                }
+            }
+        };
+
+        try {
+            appendLog('Starting game with WebGL texture fixes...', 'info');
+            const game = new Phaser.Game(config);
+            
+            game.events.on('ready', () => {
+                appendLog('✓ Game ready event received', 'success');
+            });
+            
+            // Check after a delay if everything loaded correctly
+            setTimeout(() => {
+                if (game.scene.getScene('BootScene')) {
+                    appendLog('✓ BootScene loaded successfully', 'success');
+                }
+                
+                // Check for any texture-related errors
+                const textureErrors = document.querySelectorAll('.error');
+                const webglErrors = Array.from(textureErrors).filter(el => 
+                    el.textContent.includes('texImage2D') || el.textContent.includes('WebGL')
+                );
+                
+                if (webglErrors.length === 0) {
+                    appendLog('🎉 No WebGL texture errors detected! Fix appears to be working.', 'success');
+                } else {
+                    appendLog(`⚠ ${webglErrors.length} WebGL-related errors detected.`, 'warn');
+                }
+            }, 3000);
+            
+        } catch (error) {
+            appendLog(`Failed to start game: ${error.message}`, 'error');
+        }
+    </script>
+</body>
+</html>

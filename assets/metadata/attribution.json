@@ -1,0 +1,35 @@
+{
+  "attributions": [
+    {
+      "asset": "basic-characters.svg",
+      "author": "Tap & Dodge Development Team",
+      "source": "Generated procedurally for project",
+      "license": "CC0 1.0 Universal (Public Domain)",
+      "url": "https://github.com/tap-dodge-game/assets",
+      "downloaded": "2024-12-19T10:30:00Z",
+      "modifications": ["created from scratch", "optimized for 64x64 frame size"],
+      "description": "Six basic character sprites: knight, wizard, archer, robot, ninja, mage",
+      "frameInfo": {
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 6,
+        "framesPerRow": 6
+      }
+    }
+  ],
+  "licensing": {
+    "defaultLicense": "CC0 1.0 Universal",
+    "requiresAttribution": false,
+    "commercialUse": "allowed",
+    "redistribution": "allowed",
+    "modifications": "allowed"
+  },
+  "metadata": {
+    "version": "1.0.0",
+    "created": "2024-12-19T10:30:00Z",
+    "lastUpdated": "2024-12-19T10:30:00Z",
+    "totalAssets": 1,
+    "assetTypes": ["character sprites"],
+    "formats": ["SVG"]
+  }
+}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tap & Dodge - Debug</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container"></div>
+    <div id="debug-info" style="position: absolute; top: 0; left: 0; color: white; z-index: 1000;"></div>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <script type="module">
+        import BootScene from './src/scenes/BootScene.js';
+        import GameScene from './src/scenes/GameScene.js';
+
+        // Add debug info
+        document.getElementById('debug-info').innerHTML = 'Initializing game...';
+
+        const config = {
+            type: Phaser.AUTO,
+            width: window.innerWidth,
+            height: window.innerHeight,
+            parent: 'game-container',
+            scene: [BootScene, GameScene],
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 0 },
+                    debug: false
+                }
+            },
+            scale: {
+                mode: Phaser.Scale.RESIZE,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            }
+        };
+
+        try {
+            const game = new Phaser.Game(config);
+            document.getElementById('debug-info').innerHTML += '<br>Game initialized successfully';
+            
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                game.scale.resize(window.innerWidth, window.innerHeight);
+            });
+        } catch (error) {
+            document.getElementById('debug-info').innerHTML += '<br>Error: ' + error.message;
+            console.error('Game initialization error:', error);
+        }
+    </script>
+</body>
+</html>

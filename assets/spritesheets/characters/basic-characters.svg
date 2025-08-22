@@ -1,0 +1,125 @@
+<svg width="384" height="64" xmlns="http://www.w3.org/2000/svg">
+  <!-- Knight (Frame 0) -->
+  <g transform="translate(32, 32)">
+    <!-- Body -->
+    <rect x="-8" y="-5" width="16" height="20" fill="#C0C0C0"/>
+    <!-- Head -->
+    <circle cx="0" cy="-15" r="8" fill="#808080"/>
+    <!-- Arms -->
+    <rect x="-15" y="-2" width="6" height="12" fill="#C0C0C0"/>
+    <rect x="9" y="-2" width="6" height="12" fill="#C0C0C0"/>
+    <!-- Legs -->
+    <rect x="-6" y="15" width="5" height="12" fill="#C0C0C0"/>
+    <rect x="1" y="15" width="5" height="12" fill="#C0C0C0"/>
+    <!-- Accent -->
+    <rect x="-4" y="-3" width="8" height="3" fill="#FFD700"/>
+    <!-- Eyes -->
+    <rect x="-3" y="-17" width="2" height="2" fill="#000"/>
+    <rect x="1" y="-17" width="2" height="2" fill="#000"/>
+  </g>
+  
+  <!-- Wizard (Frame 1) -->
+  <g transform="translate(96, 32)">
+    <!-- Body -->
+    <rect x="-8" y="-5" width="16" height="20" fill="#4B0082"/>
+    <!-- Head -->
+    <circle cx="0" cy="-15" r="8" fill="#9370DB"/>
+    <!-- Arms -->
+    <rect x="-15" y="-2" width="6" height="12" fill="#4B0082"/>
+    <rect x="9" y="-2" width="6" height="12" fill="#4B0082"/>
+    <!-- Legs -->
+    <rect x="-6" y="15" width="5" height="12" fill="#4B0082"/>
+    <rect x="1" y="15" width="5" height="12" fill="#4B0082"/>
+    <!-- Accent -->
+    <rect x="-4" y="-3" width="8" height="3" fill="#FFA500"/>
+    <!-- Eyes -->
+    <rect x="-3" y="-17" width="2" height="2" fill="#000"/>
+    <rect x="1" y="-17" width="2" height="2" fill="#000"/>
+    <!-- Hat -->
+    <polygon points="0,-25 -6,-15 6,-15" fill="#4B0082"/>
+  </g>
+  
+  <!-- Archer (Frame 2) -->
+  <g transform="translate(160, 32)">
+    <!-- Body -->
+    <rect x="-8" y="-5" width="16" height="20" fill="#228B22"/>
+    <!-- Head -->
+    <circle cx="0" cy="-15" r="8" fill="#32CD32"/>
+    <!-- Arms -->
+    <rect x="-15" y="-2" width="6" height="12" fill="#228B22"/>
+    <rect x="9" y="-2" width="6" height="12" fill="#228B22"/>
+    <!-- Legs -->
+    <rect x="-6" y="15" width="5" height="12" fill="#228B22"/>
+    <rect x="1" y="15" width="5" height="12" fill="#228B22"/>
+    <!-- Accent -->
+    <rect x="-4" y="-3" width="8" height="3" fill="#8B4513"/>
+    <!-- Eyes -->
+    <rect x="-3" y="-17" width="2" height="2" fill="#000"/>
+    <rect x="1" y="-17" width="2" height="2" fill="#000"/>
+    <!-- Bow -->
+    <line x1="-18" y1="-5" x2="-18" y2="10" stroke="#8B4513" stroke-width="2"/>
+  </g>
+  
+  <!-- Robot (Frame 3) -->
+  <g transform="translate(224, 32)">
+    <!-- Body -->
+    <rect x="-10" y="-8" width="20" height="25" fill="#708090"/>
+    <!-- Head -->
+    <rect x="-8" y="-20" width="16" height="12" fill="#2F4F4F"/>
+    <!-- Arms -->
+    <rect x="-18" y="-5" width="8" height="15" fill="#708090"/>
+    <rect x="10" y="-5" width="8" height="15" fill="#708090"/>
+    <!-- Legs -->
+    <rect x="-7" y="17" width="6" height="15" fill="#708090"/>
+    <rect x="1" y="17" width="6" height="15" fill="#708090"/>
+    <!-- Accent lights -->
+    <rect x="-2" y="-16" width="4" height="2" fill="#00FFFF"/>
+    <rect x="-6" y="0" width="12" height="2" fill="#00FFFF"/>
+    <!-- Sensors -->
+    <circle cx="-3" cy="-14" r="2" fill="#00FFFF"/>
+    <circle cx="3" cy="-14" r="2" fill="#00FFFF"/>
+  </g>
+  
+  <!-- Ninja (Frame 4) -->
+  <g transform="translate(288, 32)">
+    <!-- Body -->
+    <rect x="-8" y="-5" width="16" height="20" fill="#2F2F2F"/>
+    <!-- Head -->
+    <circle cx="0" cy="-15" r="8" fill="#000000"/>
+    <!-- Arms -->
+    <rect x="-15" y="-2" width="6" height="12" fill="#2F2F2F"/>
+    <rect x="9" y="-2" width="6" height="12" fill="#2F2F2F"/>
+    <!-- Legs -->
+    <rect x="-6" y="15" width="5" height="12" fill="#2F2F2F"/>
+    <rect x="1" y="15" width="5" height="12" fill="#2F2F2F"/>
+    <!-- Accent -->
+    <rect x="-4" y="-3" width="8" height="3" fill="#FF0000"/>
+    <!-- Eyes -->
+    <rect x="-3" y="-17" width="2" height="2" fill="#FF0000"/>
+    <rect x="1" y="-17" width="2" height="2" fill="#FF0000"/>
+    <!-- Mask -->
+    <rect x="-6" y="-19" width="12" height="4" fill="#000000"/>
+  </g>
+  
+  <!-- Mage (Frame 5) -->
+  <g transform="translate(352, 32)">
+    <!-- Body -->
+    <rect x="-8" y="-5" width="16" height="20" fill="#8B008B"/>
+    <!-- Head -->
+    <circle cx="0" cy="-15" r="8" fill="#FF69B4"/>
+    <!-- Arms -->
+    <rect x="-15" y="-2" width="6" height="12" fill="#8B008B"/>
+    <rect x="9" y="-2" width="6" height="12" fill="#8B008B"/>
+    <!-- Legs -->
+    <rect x="-6" y="15" width="5" height="12" fill="#8B008B"/>
+    <rect x="1" y="15" width="5" height="12" fill="#8B008B"/>
+    <!-- Accent -->
+    <rect x="-4" y="-3" width="8" height="3" fill="#FFFF00"/>
+    <!-- Eyes -->
+    <rect x="-3" y="-17" width="2" height="2" fill="#000"/>
+    <rect x="1" y="-17" width="2" height="2" fill="#000"/>
+    <!-- Staff -->
+    <line x1="12" y1="-10" x2="12" y2="15" stroke="#8B4513" stroke-width="2"/>
+    <circle cx="12" cy="-12" r="3" fill="#FFFF00"/>
+  </g>
+</svg>

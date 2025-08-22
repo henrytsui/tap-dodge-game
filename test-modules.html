@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tap & Dodge - Test</title>
+</head>
+<body>
+    <h1>Testing Tap & Dodge Game</h1>
+    <p>If no errors appear in the console, the game files are syntactically correct.</p>
+    <script type="module">
+        // Test importing all modules to check for syntax errors
+        try {
+            // Import scenes
+            await import('./src/scenes/BootScene.js');
+            await import('./src/scenes/GameScene.js');
+            
+            // Import utils
+            await import('./src/utils/storage.js');
+            await import('./src/utils/skins.js');
+            await import('./src/utils/sound.js');
+            await import('./src/utils/ads.js');
+            
+            // Import main game file
+            await import('./game.js');
+            
+            console.log('All modules imported successfully. No syntax errors found.');
+            document.body.innerHTML += '<p style="color: green;">✅ All modules imported successfully. No syntax errors found.</p>';
+        } catch (error) {
+            console.error('Error importing modules:', error);
+            document.body.innerHTML += `<p style="color: red;">❌ Error importing modules: ${error.message}</p>`;
+        }
+    </script>
+</body>
+</html>

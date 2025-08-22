@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Enhanced Spritesheet System Test</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+            font-family: Arial, sans-serif;
+        }
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+        }
+        #debug-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #00ff00;
+            font-size: 12px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            max-width: 300px;
+        }
+        #debug-info h3 {
+            margin: 0 0 10px 0;
+            color: #ffff00;
+        }
+        #debug-info .section {
+            margin-bottom: 10px;
+        }
+        #debug-info .status {
+            color: #00ffff;
+        }
+        #debug-info .error {
+            color: #ff4444;
+        }
+        #debug-info .success {
+            color: #44ff44;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+    <div id="debug-info">
+        <h3>Enhanced Spritesheet Test</h3>
+        <div class="section">
+            <strong>Loading Status:</strong>
+            <div id="loading-status" class="status">Initializing...</div>
+        </div>
+        <div class="section">
+            <strong>Spritesheets:</strong>
+            <div id="spritesheet-status" class="status">Not loaded</div>
+        </div>
+        <div class="section">
+            <strong>Animation Controller:</strong>
+            <div id="animation-status" class="status">Not initialized</div>
+        </div>
+        <div class="section">
+            <strong>Current Skin:</strong>
+            <div id="skin-status" class="status">None</div>
+        </div>
+        <div class="section">
+            <strong>Controls:</strong>
+            <div>SPACE: Test Animations</div>
+            <div>1-5: Switch Skins</div>
+            <div>U: Unlock All Skins</div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <script type="module">
+        import BootScene from './src/scenes/BootScene.js';
+        import SkinManager from './src/utils/skins.js';
+        import AnimationController from './src/utils/AnimationController.js';
+
+        // Debug utilities
+        function updateDebugInfo(section, message, className = 'status') {
+            const element = document.getElementById(section);
+            if (element) {
+                element.textContent = message;
+                element.className = className;
+            }
+        }
+
+        function logDebug(message, type = 'info') {
+            console.log(`[DEBUG ${type.toUpperCase()}] ${message}`);
+        }
+
+        // Enhanced test scene
+        class TestScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'TestScene' });
+                this.animationController = null;
+                this.testPhase = 0;
+            }
+
+            create() {
+                logDebug('TestScene created');
+                updateDebugInfo('loading-status', 'TestScene initialized', 'success');
+
+                const { width, height } = this.scale;
+
+                // Create test background
+                this.add.graphics()
+                    .fillStyle(0x001122, 1)
+                    .fillRect(0, 0, width, height);
+
+                // Test player sprite creation
+                try {
+                    const currentSkinFrame = SkinManager.getCurrentSkinFrame();
+                    this.player = this.add.sprite(width / 2, height / 2, 'characters', currentSkinFrame);
+                    this.player.setOrigin(0.5, 0.5);
+                    this.player.displayWidth = 80;
+                    this.player.displayHeight = 80;
+                    
+                    updateDebugInfo('spritesheet-status', 'Characters spritesheet loaded', 'success');
+                    logDebug('Player sprite created successfully');
+
+                    // Initialize animation controller
+                    this.animationController = new AnimationController(this, this.player);
+                    updateDebugInfo('animation-status', 'Animation controller active', 'success');
+                    logDebug('Animation controller initialized');
+
+                } catch (error) {
+                    updateDebugInfo('spritesheet-status', `Error: ${error.message}`, 'error');
+                    logDebug(`Sprite creation failed: ${error.message}`, 'error');
+                }
+
+                // Update skin status
+                this.updateSkinStatus();
+
+                // Add test controls
+                this.setupTestControls();
+
+                // Add visual indicators
+                this.createTestIndicators();
+
+                // Start animation tests
+                this.startAnimationTests();
+            }
+
+            updateSkinStatus() {
+                const currentSkin = SkinManager.getCurrentSkin();
+                if (currentSkin) {
+                    updateDebugInfo('skin-status', `${currentSkin.name} (Frame: ${currentSkin.frame})`, 'success');
+                } else {
+                    updateDebugInfo('skin-status', 'No skin selected', 'error');
+                }
+            }
+
+            setupTestControls() {
+                // Test animation controls
+                this.input.keyboard.on('keydown-SPACE', () => {
+                    this.testAnimations();
+                });
+
+                // Skin switching controls
+                for (let i = 1; i <= 5; i++) {
+                    this.input.keyboard.on(`keydown-DIGIT${i}`, () => {
+                        this.testSkinSwitch(i - 1);
+                    });
+                }
+
+                // Unlock all skins for testing
+                this.input.keyboard.on('keydown-U', () => {
+                    this.unlockAllSkins();
+                });
+
+                logDebug('Test controls set up');
+            }
+
+            createTestIndicators() {
+                const { width, height } = this.scale;
+
+                // Add title
+                this.add.text(width / 2, 50, 'Enhanced Spritesheet System Test', {
+                    fontSize: '24px',
+                    fill: '#ffffff',
+                    align: 'center'
+                }).setOrigin(0.5);
+
+                // Add instructions
+                const instructions = [
+                    'SPACE: Test Animations',
+                    '1-5: Switch Skins',
+                    'U: Unlock All Skins'
+                ];
+
+                instructions.forEach((instruction, index) => {
+                    this.add.text(width / 2, height - 80 + (index * 20), instruction, {
+                        fontSize: '16px',
+                        fill: '#ffff00',
+                        align: 'center'
+                    }).setOrigin(0.5);
+                });
+            }
+
+            testAnimations() {
+                if (!this.animationController) {
+                    logDebug('Animation controller not available', 'warn');
+                    return;
+                }
+
+                const animations = ['idle', 'movement', 'impact', 'unlock'];
+                const currentAnimation = animations[this.testPhase % animations.length];
+                
+                logDebug(`Testing ${currentAnimation} animation`);
+
+                switch (currentAnimation) {
+                    case 'idle':
+                        this.animationController.playIdle();
+                        break;
+                    case 'movement':
+                        const direction = Math.random() > 0.5 ? 'left' : 'right';
+                        this.animationController.playMovement(direction);
+                        break;
+                    case 'impact':
+                        this.animationController.playImpact();
+                        break;
+                    case 'unlock':
+                        this.animationController.playUnlock();
+                        break;
+                }
+
+                this.testPhase++;
+            }
+
+            testSkinSwitch(skinIndex) {
+                const skins = SkinManager.getSkins();
+                if (skinIndex >= 0 && skinIndex < skins.length) {
+                    const skin = skins[skinIndex];
+                    
+                    if (skin.unlocked) {
+                        SkinManager.setCurrentSkin(skin.id);
+                        if (this.player) {
+                            this.player.setFrame(skin.frame);
+                            if (this.animationController) {
+                                this.animationController.updateSprite(this.player);
+                            }
+                        }
+                        this.updateSkinStatus();
+                        logDebug(`Switched to skin: ${skin.name}`);
+                    } else {
+                        logDebug(`Skin ${skin.name} is locked`, 'warn');
+                    }
+                } else {
+                    logDebug(`Invalid skin index: ${skinIndex}`, 'warn');
+                }
+            }
+
+            unlockAllSkins() {
+                const skins = SkinManager.getSkins();
+                skins.forEach(skin => {
+                    if (!skin.unlocked) {
+                        SkinManager.unlockSkin(skin.id);
+                        logDebug(`Unlocked skin: ${skin.name}`);
+                    }
+                });
+                logDebug('All skins unlocked');
+            }
+
+            startAnimationTests() {
+                // Automatically cycle through animations every 3 seconds
+                this.time.addEvent({
+                    delay: 3000,
+                    callback: () => {
+                        if (Math.random() > 0.7) { // 30% chance
+                            this.testAnimations();
+                        }
+                    },
+                    loop: true
+                });
+            }
+
+            update() {
+                // Monitor animation controller status
+                if (this.animationController) {
+                    const status = this.animationController.getAnimationStatus();
+                    if (status.current) {
+                        updateDebugInfo('animation-status', 
+                            `${status.current} (${status.isPlaying ? 'playing' : 'stopped'}) - Effects: ${status.effectsCount}`, 
+                            'success');
+                    }
+                }
+            }
+        }
+
+        // Enhanced boot scene for testing
+        class TestBootScene extends BootScene {
+            create() {
+                console.log('TestBootScene create - Enhanced spritesheet system test');
+                
+                // Initialize skin system
+                this.initializeSkinSystem();
+                
+                // Switch to the TestScene instead of GameScene
+                this.scene.start('TestScene');
+            }
+        }
+
+        // Game configuration
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'game-container',
+            scene: [TestBootScene, TestScene],
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 0 },
+                    debug: false
+                }
+            },
+            scale: {
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            },
+            backgroundColor: 0x000000
+        };
+
+        // Initialize the test
+        updateDebugInfo('loading-status', 'Starting game...', 'status');
+        const game = new Phaser.Game(config);
+
+        // Global error handling
+        window.addEventListener('error', (event) => {
+            updateDebugInfo('loading-status', `Error: ${event.error.message}`, 'error');
+            logDebug(`Global error: ${event.error.message}`, 'error');
+        });
+
+        logDebug('Enhanced spritesheet system test initialized');
+    </script>
+</body>
+</html>

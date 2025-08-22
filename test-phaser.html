@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phaser Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+</head>
+<body>
+    <div id="game-container"></div>
+    <script>
+        class TestScene extends Phaser.Scene {
+            create() {
+                // Create a simple white circle in the center
+                const graphics = this.add.graphics();
+                graphics.fillStyle(0xffffff, 1);
+                graphics.fillCircle(0, 0, 20);
+                
+                // Position it in the center
+                graphics.x = this.scale.width / 2;
+                graphics.y = this.scale.height / 2;
+                
+                console.log('Circle drawn at', graphics.x, graphics.y);
+            }
+        }
+
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'game-container',
+            scene: TestScene,
+            backgroundColor: 0x000000
+        };
+
+        const game = new Phaser.Game(config);
+    </script>
+</body>
+</html>

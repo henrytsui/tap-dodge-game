@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sprite Generator</title>
+</head>
+<body>
+    <h1>Sprite Generator for Tap & Dodge</h1>
+    <canvas id="spriteCanvas" width="384" height="128" style="border: 1px solid #000; image-rendering: pixelated;"></canvas>
+    <br><br>
+    <button onclick="generateSprites()">Generate Sprites</button>
+    <button onclick="downloadSprites()">Download Sprites</button>
+    
+    <script>
+        const canvas = document.getElementById('spriteCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Character designs
+        const characters = [
+            { name: 'knight', colors: ['#C0C0C0', '#808080', '#FFD700'] },
+            { name: 'wizard', colors: ['#4B0082', '#9370DB', '#FFA500'] },
+            { name: 'archer', colors: ['#228B22', '#32CD32', '#8B4513'] },
+            { name: 'robot', colors: ['#708090', '#2F4F4F', '#00FFFF'] },
+            { name: 'ninja', colors: ['#2F2F2F', '#000000', '#FF0000'] },
+            { name: 'mage', colors: ['#8B008B', '#FF69B4', '#FFFF00'] }
+        ];
+        
+        function drawCharacter(x, y, colors, isRobot = false) {
+            const centerX = x + 32;
+            const centerY = y + 32;
+            
+            if (isRobot) {
+                // Robot design
+                ctx.fillStyle = colors[0];
+                ctx.fillRect(centerX - 12, centerY - 10, 24, 30);
+                
+                ctx.fillStyle = colors[1];
+                ctx.fillRect(centerX - 10, centerY - 25, 20, 15);
+                
+                ctx.fillStyle = colors[0];
+                ctx.fillRect(centerX - 20, centerY - 5, 8, 20);
+                ctx.fillRect(centerX + 12, centerY - 5, 8, 20);
+                ctx.fillRect(centerX - 8, centerY + 20, 6, 20);
+                ctx.fillRect(centerX + 2, centerY + 20, 6, 20);
+                
+                ctx.fillStyle = colors[2];
+                ctx.fillRect(centerX - 3, centerY - 20, 6, 3);
+                ctx.fillRect(centerX - 8, centerY - 2, 16, 3);
+                
+                ctx.beginPath();
+                ctx.arc(centerX - 5, centerY - 17, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(centerX + 5, centerY - 17, 3, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Humanoid design
+                ctx.fillStyle = colors[0];
+                ctx.fillRect(centerX - 10, centerY - 8, 20, 25);
+                
+                ctx.fillStyle = colors[1];
+                ctx.beginPath();
+                ctx.arc(centerX, centerY - 20, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = colors[0];
+                ctx.fillRect(centerX - 18, centerY - 5, 8, 18);
+                ctx.fillRect(centerX + 10, centerY - 5, 8, 18);
+                ctx.fillRect(centerX - 8, centerY + 17, 7, 18);
+                ctx.fillRect(centerX + 1, centerY + 17, 7, 18);
+                
+                ctx.fillStyle = colors[2];
+                ctx.fillRect(centerX - 6, centerY - 6, 12, 4);
+                
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(centerX - 4, centerY - 23, 3, 3);
+                ctx.fillRect(centerX + 1, centerY - 23, 3, 3);
+            }
+        }
+        
+        function generateSprites() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            characters.forEach((char, index) => {
+                const x = (index % 6) * 64;
+                const y = Math.floor(index / 6) * 64;
+                drawCharacter(x, y, char.colors, char.name === 'robot');
+            });
+        }
+        
+        function downloadSprites() {
+            const link = document.createElement('a');
+            link.download = 'basic-characters.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+        
+        // Generate sprites on page load
+        generateSprites();
+    </script>
+</body>
+</html>

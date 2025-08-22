@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGL Texture Fix Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .test-section {
+            background-color: #2a2a2a;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+        
+        .error-section {
+            border-left-color: #f44336;
+        }
+        
+        .warning-section {
+            border-left-color: #ff9800;
+        }
+        
+        .test-results {
+            background-color: #1e1e1e;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background-color: #3a3a3a;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .stat-label {
+            color: #cccccc;
+            margin-top: 5px;
+        }
+        
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        button:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+        }
+        
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .warning { color: #ff9800; }
+        .info { color: #2196F3; }
+        
+        #gameContainer {
+            width: 800px;
+            height: 600px;
+            margin: 20px auto;
+            border: 2px solid #4CAF50;
+            background-color: #000;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.70.0/phaser.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 WebGL Texture Fix Validation Test</h1>
+        <p>This test validates the WebGL texture fix implementation and verifies error resolution.</p>
+        
+        <div class="test-section">
+            <h2>🔧 Test Controls</h2>
+            <button onclick="runAllTests()">Run All Tests</button>
+            <button onclick="testWebGLCompatibility()">Test WebGL Compatibility</button>
+            <button onclick="testCanvasValidation()">Test Canvas Validation</button>
+            <button onclick="testTextureCreation()">Test Texture Creation</button>
+            <button onclick="testErrorHandling()">Test Error Handling</button>
+            <button onclick="startGame()">Start Game</button>
+            <button onclick="clearLogs()">Clear Logs</button>
+        </div>
+        
+        <div class="stats-grid" id="statsGrid">
+            <!-- Stats will be populated by JavaScript -->
+        </div>
+        
+        <div class="test-section">
+            <h2>📊 Test Results</h2>
+            <div class="test-results" id="testResults">Ready to run tests...\n</div>
+        </div>
+        
+        <div class="test-section">
+            <h2>🎮 Game Instance</h2>
+            <div id="gameContainer"></div>
+        </div>
+        
+        <div class="test-section">
+            <h2>🔍 System Information</h2>
+            <div class="test-results" id="systemInfo">Loading system information...</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import WebGLTextureManager from './src/utils/WebGLTextureManager.js';
+        import BootScene from './src/scenes/BootScene.js';
+
+        // Global test state
+        let testResults = [];
+        let webglManager = null;
+        let gameInstance = null;
+        let mockScene = null;
+
+        // Create mock scene for testing
+        function createMockScene() {
+            return {
+                textures: {
+                    addCanvas: (key, canvas) => {
+                        log(`✓ Mock texture added: ${key} (${canvas.width}x${canvas.height})`, 'success');
+                        return true;
+                    },
+                    addImage: (key, data) => {
+                        log(`✓ Mock image texture added: ${key}`, 'success');
+                        return true;
+                    },
+                    exists: (key) => false
+                },
+                load: {
+                    spritesheet: (key, texture, config) => {
+                        log(`✓ Mock spritesheet loaded: ${key} (${config.frameWidth}x${config.frameHeight})`, 'success');
+                        return true;
+                    }
+                }
+            };
+        }
+
+        // Logging function
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = {
+                'success': '✓',
+                'error': '✗',
+                'warning': '⚠',
+                'info': 'ℹ'
+            }[type] || 'ℹ';
+            
+            const logElement = document.getElementById('testResults');
+            logElement.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+            
+            testResults.push({ timestamp, type, message });
+        }
+
+        // Test WebGL compatibility
+        function testWebGLCompatibility() {
+            log('=== Testing WebGL Compatibility ===', 'info');
+            
+            try {
+                mockScene = createMockScene();
+                webglManager = new WebGLTextureManager(mockScene);
+                
+                const report = webglManager.getCompatibilityReport();
+                
+                if (report.webglSupported) {
+                    log(`WebGL supported: ${report.renderer}`, 'success');
+                    log(`Max texture size: ${report.maxTextureSize}`, 'info');
+                    log(`WebGL version: ${report.version}`, 'info');
+                } else {
+                    log('WebGL not supported', 'error');
+                    if (report.error) {
+                        log(`Error: ${report.error}`, 'error');
+                    }
+                }
+                
+                updateStats();
+                return true;
+            } catch (error) {
+                log(`WebGL compatibility test failed: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // Test canvas validation
+        function testCanvasValidation() {
+            log('=== Testing Canvas Validation ===', 'info');
+            
+            if (!webglManager) {
+                log('WebGL manager not initialized. Run WebGL compatibility test first.', 'error');
+                return false;
+            }
+            
+            try {
+                // Test valid canvas
+                const validCanvas = document.createElement('canvas');
+                validCanvas.width = 64;
+                validCanvas.height = 64;
+                const ctx = validCanvas.getContext('2d');
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(0, 0, 64, 64);
+                
+                const validResult = webglManager.validateCanvas(validCanvas);
+                if (validResult.valid) {
+                    log('Valid canvas validation: PASSED', 'success');
+                } else {
+                    log(`Valid canvas validation: FAILED - ${validResult.errors.join(', ')}`, 'error');
+                }
+                
+                // Test invalid canvas (zero dimensions)
+                const invalidCanvas = document.createElement('canvas');
+                invalidCanvas.width = 0;
+                invalidCanvas.height = 0;
+                
+                const invalidResult = webglManager.validateCanvas(invalidCanvas);
+                if (!invalidResult.valid) {
+                    log('Invalid canvas validation: PASSED (correctly rejected)', 'success');
+                } else {
+                    log('Invalid canvas validation: FAILED (should have been rejected)', 'error');
+                }
+                
+                // Test null canvas
+                const nullResult = webglManager.validateCanvas(null);
+                if (!nullResult.valid) {
+                    log('Null canvas validation: PASSED (correctly rejected)', 'success');
+                } else {
+                    log('Null canvas validation: FAILED (should have been rejected)', 'error');
+                }
+                
+                updateStats();
+                return true;
+            } catch (error) {
+                log(`Canvas validation test failed: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // Test texture creation
+        function testTextureCreation() {
+            log('=== Testing Texture Creation ===', 'info');
+            
+            if (!webglManager) {
+                log('WebGL manager not initialized. Run WebGL compatibility test first.', 'error');
+                return false;
+            }
+            
+            try {
+                // Test normal texture creation
+                const canvas = document.createElement('canvas');
+                canvas.width = 64;
+                canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                
+                // Create a simple pattern
+                ctx.fillStyle = '#00ff00';
+                ctx.fillRect(0, 0, 64, 64);
+                ctx.fillStyle = '#0000ff';
+                ctx.fillRect(16, 16, 32, 32);
+                
+                const success = webglManager.createSafeTexture('test-texture', canvas);
+                if (success) {
+                    log('Normal texture creation: PASSED', 'success');
+                } else {
+                    log('Normal texture creation: FAILED', 'error');
+                }
+                
+                // Test problematic canvas (non-power-of-2)
+                const problematicCanvas = document.createElement('canvas');
+                problematicCanvas.width = 100;
+                problematicCanvas.height = 150;
+                const problematicCtx = problematicCanvas.getContext('2d');
+                problematicCtx.fillStyle = '#ff0000';
+                problematicCtx.fillRect(0, 0, 100, 150);
+                
+                const problematicSuccess = webglManager.createSafeTexture('problematic-texture', problematicCanvas);
+                if (problematicSuccess) {
+                    log('Problematic texture creation: PASSED (auto-sanitized)', 'success');
+                } else {
+                    log('Problematic texture creation: FAILED', 'error');
+                }
+                
+                updateStats();
+                return true;
+            } catch (error) {
+                log(`Texture creation test failed: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // Test error handling
+        function testErrorHandling() {
+            log('=== Testing Error Handling ===', 'info');
+            
+            if (!webglManager) {
+                log('WebGL manager not initialized. Run WebGL compatibility test first.', 'error');
+                return false;
+            }
+            
+            try {
+                // Test with malformed canvas
+                const malformedCanvas = { width: -1, height: -1 };
+                
+                try {
+                    const result = webglManager.validateCanvas(malformedCanvas);
+                    if (!result.valid) {
+                        log('Malformed canvas handling: PASSED (correctly handled)', 'success');
+                    } else {
+                        log('Malformed canvas handling: FAILED (should have been rejected)', 'error');
+                    }
+                } catch (error) {
+                    log('Malformed canvas handling: PASSED (exception caught)', 'success');
+                }
+                
+                // Test emergency canvas creation
+                const emergencyCanvas = webglManager.createEmergencyCanvas(32, 32);
+                if (emergencyCanvas && emergencyCanvas.width === 32 && emergencyCanvas.height === 32) {
+                    log('Emergency canvas creation: PASSED', 'success');
+                } else {
+                    log('Emergency canvas creation: FAILED', 'error');
+                }
+                
+                // Test canvas sanitization
+                const dirtyCanvas = document.createElement('canvas');
+                dirtyCanvas.width = -50; // Invalid dimension
+                dirtyCanvas.height = 3000; // Too large
+                
+                const sanitizedCanvas = webglManager.sanitizeCanvas(dirtyCanvas);
+                if (sanitizedCanvas && sanitizedCanvas.width > 0 && sanitizedCanvas.height > 0) {
+                    log(`Canvas sanitization: PASSED (${sanitizedCanvas.width}x${sanitizedCanvas.height})`, 'success');
+                } else {
+                    log('Canvas sanitization: FAILED', 'error');
+                }
+                
+                updateStats();
+                return true;
+            } catch (error) {
+                log(`Error handling test failed: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // Update statistics display
+        function updateStats() {
+            if (!webglManager) return;
+            
+            const stats = webglManager.getStatistics();
+            const compatReport = webglManager.getCompatibilityReport();
+            
+            const statsGrid = document.getElementById('statsGrid');
+            statsGrid.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${stats.validationAttempts}</div>
+                    <div class="stat-label">Validation Attempts</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.validationPassed}</div>
+                    <div class="stat-label">Validation Passed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.sanitizationAttempts}</div>
+                    <div class="stat-label">Sanitization Attempts</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.texturesCreated}</div>
+                    <div class="stat-label">Textures Created</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.webglErrors}</div>
+                    <div class="stat-label">WebGL Errors</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.validationSuccessRate?.toFixed(1) || 0}%</div>
+                    <div class="stat-label">Success Rate</div>
+                </div>
+            `;
+        }
+
+        // Start the actual game
+        function startGame() {
+            log('=== Starting Game Instance ===', 'info');
+            
+            if (gameInstance) {
+                gameInstance.destroy(true);
+            }
+            
+            const config = {
+                type: Phaser.AUTO,
+                width: 800,
+                height: 600,
+                parent: 'gameContainer',
+                backgroundColor: '#000000',
+                scene: [BootScene],
+                physics: {
+                    default: 'arcade',
+                    arcade: {
+                        gravity: { y: 0 },
+                        debug: false
+                    }
+                }
+            };
+            
+            try {
+                gameInstance = new Phaser.Game(config);
+                log('Game instance created successfully', 'success');
+                
+                // Monitor for errors
+                gameInstance.events.on('ready', () => {
+                    log('Game ready event received', 'success');
+                });
+                
+                window.addEventListener('error', (event) => {
+                    if (event.message.includes('texImage2D')) {
+                        log(`WebGL Error Detected: ${event.message}`, 'error');
+                    }
+                });
+                
+            } catch (error) {
+                log(`Failed to start game: ${error.message}`, 'error');
+            }
+        }
+
+        // Run all tests
+        function runAllTests() {
+            log('🚀 Starting comprehensive WebGL texture fix validation...', 'info');
+            clearLogs();
+            
+            setTimeout(() => testWebGLCompatibility(), 100);
+            setTimeout(() => testCanvasValidation(), 500);
+            setTimeout(() => testTextureCreation(), 1000);
+            setTimeout(() => testErrorHandling(), 1500);
+            setTimeout(() => {
+                log('=== All Tests Completed ===', 'info');
+                
+                const successCount = testResults.filter(r => r.type === 'success').length;
+                const errorCount = testResults.filter(r => r.type === 'error').length;
+                const warningCount = testResults.filter(r => r.type === 'warning').length;
+                
+                log(`Test Summary: ${successCount} passed, ${errorCount} failed, ${warningCount} warnings`, 'info');
+                
+                if (errorCount === 0) {
+                    log('🎉 All tests passed! WebGL texture fix appears to be working correctly.', 'success');
+                } else {
+                    log(`⚠ ${errorCount} test(s) failed. Review the results above.`, 'warning');
+                }
+            }, 2000);
+        }
+
+        // Clear logs
+        function clearLogs() {
+            document.getElementById('testResults').textContent = '';
+            testResults = [];
+        }
+
+        // Initialize system information
+        function initSystemInfo() {
+            const canvas = document.createElement('canvas');
+            const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            
+            let systemInfo = `Browser: ${navigator.userAgent}\n`;
+            systemInfo += `Platform: ${navigator.platform}\n`;
+            systemInfo += `Language: ${navigator.language}\n`;
+            
+            if (gl) {
+                systemInfo += `\nWebGL Information:\n`;
+                systemInfo += `Renderer: ${gl.getParameter(gl.RENDERER)}\n`;
+                systemInfo += `Vendor: ${gl.getParameter(gl.VENDOR)}\n`;
+                systemInfo += `Version: ${gl.getParameter(gl.VERSION)}\n`;
+                systemInfo += `Shading Language: ${gl.getParameter(gl.SHADING_LANGUAGE_VERSION)}\n`;
+                systemInfo += `Max Texture Size: ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}\n`;
+                systemInfo += `Max Renderbuffer Size: ${gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)}\n`;
+                
+                const extensions = gl.getSupportedExtensions();
+                systemInfo += `\nSupported Extensions (${extensions.length}):\n`;
+                extensions.forEach(ext => systemInfo += `  - ${ext}\n`);
+            } else {
+                systemInfo += `\nWebGL: Not supported\n`;
+            }
+            
+            document.getElementById('systemInfo').textContent = systemInfo;
+        }
+
+        // Make functions globally available
+        window.runAllTests = runAllTests;
+        window.testWebGLCompatibility = testWebGLCompatibility;
+        window.testCanvasValidation = testCanvasValidation;
+        window.testTextureCreation = testTextureCreation;
+        window.testErrorHandling = testErrorHandling;
+        window.startGame = startGame;
+        window.clearLogs = clearLogs;
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            initSystemInfo();
+            log('WebGL Texture Fix Test Environment Ready', 'success');
+        });
+    </script>
+</body>
+</html>

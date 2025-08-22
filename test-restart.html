@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Restart</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+  </head>
+  <body>
+    <div id="game-container"></div>
+    <button id="restart-btn">Restart Scene</button>
+
+    <script type="module">
+      class TestScene extends Phaser.Scene {
+        constructor() {
+          super({ key: "TestScene" });
+        }
+
+        create() {
+          console.log("TestScene created");
+          this.add.text(100, 100, "Test Scene - Check console for restart messages", {
+            fontSize: "24px",
+            fill: "#ffffff",
+          });
+
+          // Add a simple graphic to see if the scene is recreated
+          const graphics = this.add.graphics();
+          graphics.fillStyle(0xff0000, 1);
+          graphics.fillCircle(200, 200, 50);
+        }
+      }
+
+      const config = {
+        type: Phaser.AUTO,
+        width: 800,
+        height: 600,
+        parent: "game-container",
+        scene: [TestScene],
+        backgroundColor: "#000000",
+      };
+
+      const game = new Phaser.Game(config);
+
+      // Add button click handler
+      document.getElementById("restart-btn").addEventListener("click", () => {
+        console.log("Restart button clicked");
+        game.scene.start("TestScene");
+      });
+    </script>
+  </body>
+</html>
